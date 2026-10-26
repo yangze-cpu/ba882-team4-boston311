@@ -10,6 +10,8 @@ models:
   boston311:
     staging:
       +materialized: view
+    intermediate:
+      +materialized: view
     marts:
       +materialized: table   # fct_cases overrides this with incremental (merge)
 
@@ -33,3 +35,8 @@ vars:
   model_start_date: '2026-05-01'   # one stable target rule per service from here
   validation_start: '2026-09-01'
   test_start: '2026-09-21'
+
+  # A case opened on day D gets weather features from the windows ending D - weather_lag_days, in
+  # training and scoring alike. NOAA posts ~3 days behind, so on Tuesday afternoon it has about
+  # through Friday: enough for every case opened through Monday, with a day of slack.
+  weather_lag_days: 4

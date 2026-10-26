@@ -225,3 +225,5 @@ sa-key.json
 include/dbt/logs/
 include/dbt/dbt_packages/
 include/dbt/.user.yml
+# local pulls from `python -m include.weather` and the DuckDB check
+sample_data/

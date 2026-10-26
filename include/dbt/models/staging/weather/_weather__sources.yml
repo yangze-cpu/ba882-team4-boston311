@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: weather
+    description: >
+      NOAA NCEI daily summaries for Boston Logan Airport (GHCN station USW00014739), loaded by
+      dags/pipeline_weather.py. Every NOAA field is a STRING. Each weekly run appends the last 14 days,
+      so a date appears in more than one load; stg_weather__daily keeps the latest.
+    database: "{{ env_var('GCP_PROJECT') }}"
+    schema: "{{ env_var('BQ_RAW_DATASET', 'boston311_raw') }}"
+    tables:
+      - name: raw_weather
+        description: One row per date per load. Units are °F, inches and mph (requested with units=standard).
+        config:
+          # Freshness of the weather itself (newest date), not of the load. It goes stale whether NOAA
+          # stops publishing or our DAG stops running. Checked right after the Tuesday load, where the
+          # normal age is ~4.8 days (NOAA's lag). At 6 the 4-day feature window for Monday's cases is
+          # short a day; at 9 the next weekly 14-day pull (which starts 7 days back) would leave a gap,
+          # so run a backfill.
+          loaded_at_field: "timestamp(date)"
+          freshness:
+            warn_after: {count: 6, period: day}
+            error_after: {count: 9, period: day}
+        columns:
+          - name: date
+            description: Observation date (local standard time day), 'YYYY-MM-DD'.
+          - name: prcp_attributes
+            description: >
+              NOAA flags as "measurement,quality,source,time". Measurement T = trace (recorded as 0.00).
+              A non-blank quality flag means the value failed a NOAA QC check. Source 1 = NWS CF6
+              preliminary summary (recent days), W = ASOS summary from ISD (replaces CF6 about a year later).
+          - name: _loaded_at
+            description: When the DAG pulled the rows (UTC). The latest load of a date wins in staging.

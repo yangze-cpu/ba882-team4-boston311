@@ -64,11 +64,28 @@ select
     extract(dayofweek from datetime(c.open_date, 'America/New_York')) as open_dow,
     extract(hour      from datetime(c.open_date, 'America/New_York')) as open_hour,
     extract(month     from datetime(c.open_date, 'America/New_York')) as open_month,
-    coalesce(b.team_open_backlog, 0)               as team_open_backlog
+    coalesce(b.team_open_backlog, 0)               as team_open_backlog,
+
+    -- Lagged weather: windows ending weather_lag_days before the open date (int_weather__as_of)
+    wx.wx_through_date,
+    wx.wx_prcp_3d_in,
+    wx.wx_prcp_7d_in,
+    wx.wx_wet_days_7d,
+    wx.wx_max_gust_3d_mph,
+    wx.wx_thunder_days_3d,
+    wx.wx_snow_7d_in,
+    wx.wx_snow_30d_in,
+    wx.wx_freeze_thaw_days_14d,
+    wx.wx_freeze_thaw_days_30d,
+    wx.wx_tmin_min_7d_f,
+    wx.wx_icing_days_7d,
+    wx.wx_is_window_complete
 
     -- To add next (all point-in-time, using only data from before open_date):
     --   service_cases_7d, team_overdue_rate_30d, prior_reports_90d_50m,
-    --   is_holiday (join the holidays seed), lagged weather (join dim_weather_daily).
+    --   is_holiday (join the holidays seed).
 
 from cases c
 left join backlog b using (case_id)
+left join {{ ref('int_weather__as_of') }} wx
+    on wx.as_of_date = date(c.open_date, 'America/New_York')
