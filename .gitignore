@@ -218,3 +218,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Credentials: never commit
+*-key.json
+*.key.json
+.env
+
+# Python / dbt / Astro
+__pycache__/
+*.pyc
+.venv/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/profiles.yml
+.astro/

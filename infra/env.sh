@@ -1,0 +1,5 @@
+export PROJECT_ID="ba882-fall26-team4"
+export REGION="us-east1"
+export BQ_LOCATION="US"
+export BUCKET="${PROJECT_ID}-boston311"
+export FUNCTION="ingest-311"

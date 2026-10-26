@@ -1,0 +1,6 @@
+.gcloudignore
+__pycache__/
+*.pyc
+.venv/
+.env
+*.json

@@ -1,0 +1,3 @@
+service_name,cityscore_metric,goal_rate,window_business_days,source_note
+Pothole,POTHOLE ON-TIME %,0.80,1,"boston.gov/cityscore goal; page last updated 2025-10-30; no values reported since"
+Street Light Outage,STREETLIGHT ON-TIME %,0.80,10,"boston.gov/cityscore goal; page last updated 2025-10-30; no values reported since"
