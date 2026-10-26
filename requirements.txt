@@ -1,5 +1,5 @@
-# Astro Runtime already includes apache-airflow-providers-google; listed for clarity.
-apache-airflow-providers-google
 google-cloud-storage
 google-cloud-bigquery
-requests
+dbt-bigquery==1.12.1
+# keep Airflow's OpenTelemetry version; dbt would otherwise upgrade it and break Airflow imports
+opentelemetry-api==1.42.1

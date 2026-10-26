@@ -26,7 +26,6 @@ GCS_BUCKET = os.environ.get("GCS_BUCKET", "")
 DATASET_RAW = "boston311_raw"
 DATASET = "boston311"
 
-DBT_BIN = "/usr/local/airflow/dbt_venv/bin/dbt"   # installed in the Dockerfile
 DBT_DIR = "/usr/local/airflow/include/dbt"
 
 RESOURCE_ID = "254adca6-64ab-4c5c-9fc0-a6da622be185"   # 311 NEW SYSTEM
@@ -159,11 +158,11 @@ def boston311_pipeline():
         job.result()
         print(f"loaded {job.output_rows} rows -> {GCP_PROJECT}.{DATASET_RAW}.raw_311")
 
-    @task(queue="dbt")   # the Deployment's larger worker queue (2 vCPU / 4 GiB)
+    @task
     def dbt_build() -> None:
         """Seeds, models and tests in dependency order; a failed test fails the task."""
         subprocess.run(
-            [DBT_BIN, "build", "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR],
+            ["dbt", "build", "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR],
             check=True,
         )
 
