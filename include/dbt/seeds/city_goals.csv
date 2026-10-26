@@ -1,0 +1,3 @@
+service_name,cityscore_metric,goal_rate,window_business_days,source_note
+Pothole,POTHOLE ON-TIME %,0.80,1,"boston.gov/cityscore (checked 2026-10-24): 'repair at least 80% of potholes reported through 311 within one business day'; page last updated 10/30/25; target 0.8 also in Analyze Boston CityScore Full Metric List CSV (resource dd657c02, updated 2026-10-22)"
+Street Light Outage,STREETLIGHT ON-TIME %,0.80,10,"boston.gov/cityscore (checked 2026-10-24): 'repair at least 80% of streetlight outages reported through 311 within 10 business days'; page last updated 10/30/25; target 0.8 also in Analyze Boston CityScore Full Metric List CSV (resource dd657c02, updated 2026-10-22)"

@@ -1,0 +1,35 @@
+name: boston311
+version: "1.0.0"
+config-version: 2
+profile: boston311          # must match the profile name in profiles.yml
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+
+models:
+  boston311:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table   # fct_cases overrides this with incremental (merge)
+
+# Static reference tables, versioned in the repo and loaded by `dbt build`.
+seeds:
+  boston311:
+    holidays:
+      +column_types:
+        holiday_date: date
+    city_goals:
+      +column_types:
+        goal_rate: float64
+        window_business_days: int64
+
+vars:
+  # Which services the model trains and scores on. Everything is ingested anyway;
+  # to widen the model (e.g. Option B), add names here and rebuild.
+  model_services: ['Pothole', 'Street Light Outage']
+  # Option B: ['Pothole', 'Street Light Outage', 'Litter & Debris', 'Missed Waste Pick-up']
+
+  model_start_date: '2026-05-01'   # one stable target rule per service from here
+  validation_start: '2026-09-01'
+  test_start: '2026-09-21'

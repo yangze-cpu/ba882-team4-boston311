@@ -218,3 +218,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project
+sa-key.json
+*-sa-key.json
+include/dbt/logs/
+include/dbt/dbt_packages/
+include/dbt/.user.yml

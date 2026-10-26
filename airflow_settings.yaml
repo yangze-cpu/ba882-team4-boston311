@@ -1,0 +1,7 @@
+# Local development settings for astro dev. Not used on Astronomer cloud.
+# Environment variables (GCP project, bucket, credentials) live in .env, see .env.example.
+
+airflow:
+  connections: []
+  pools: []
+  variables: []
