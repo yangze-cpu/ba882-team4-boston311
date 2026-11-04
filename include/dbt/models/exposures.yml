@@ -1,0 +1,18 @@
+version: 2
+
+# Downstream consumers of the marts, so `dbt docs` lineage reaches the dashboard and a model
+# change shows which pages it can break.
+exposures:
+  - name: boston311_dashboard
+    label: Boston 311 Overdue Early Warning dashboard
+    type: dashboard
+    maturity: low
+    description: >
+      Looker Studio report on BigQuery, shared by link. Overview and Service Performance pages
+      (Adam); Neighborhood Map and Demographic Analysis pages (Yangze).
+    depends_on:
+      - ref('mart_benchmark_weekly')
+      - ref('mart_service_performance_weekly')
+      - ref('mart_service_snapshot')
+    owner:
+      name: Adam Schuler and Yangze Li

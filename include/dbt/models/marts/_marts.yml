@@ -61,3 +61,27 @@ models:
               values: ['train', 'validation', 'test']
               config:
                 where: "split is not null"
+
+  - name: mart_service_performance_weekly
+    description: "Dashboard (Service Performance): one row per service per week opened, every service, since model_start_date. Overdue rule matches fct_case_features."
+    columns:
+      - name: service_name
+        tests:
+          - not_null
+      - name: week_start
+        tests:
+          - not_null
+      - name: cases_opened
+        tests:
+          - not_null
+
+  - name: mart_service_snapshot
+    description: "Dashboard (Overview): one row per service as of the latest run. Backlog, last 7/28 days activity, on-time rate for the last 28 days, city goal where one exists."
+    columns:
+      - name: service_name
+        tests:
+          - unique
+          - not_null
+      - name: data_as_of
+        tests:
+          - not_null
