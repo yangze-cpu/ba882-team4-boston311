@@ -191,7 +191,7 @@ def ml_boston311_score():
         SELECT case_id, @model_id, @rid, CURRENT_DATE(), open_date, service_name,
                (SELECT p.prob FROM UNNEST(predicted_is_overdue_probs) p WHERE p.label = 1)
         FROM ML.PREDICT(MODEL {model}, (
-          SELECT case_id, open_date, service_name, {FEATURES_SQL}
+          SELECT case_id, open_date, {FEATURES_SQL}
           FROM {tbl("boston311", "fct_case_features")} WHERE split IS NULL))""",
             {"rid": rid, "model_id": MODEL_ID})
         n = run(f"""SELECT COUNT(*) AS n FROM {preds}
