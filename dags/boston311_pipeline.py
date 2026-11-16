@@ -100,7 +100,7 @@ def warehouse_row_count() -> int:
 @dag(
     # The team Deployment hibernates except Tuesdays 19:00-23:00 UTC (the instructor's
     # wake schedule), so the weekly run sits inside that window. Course minimum = weekly.
-    schedule="0 20 * * 2",   # Tuesdays 20:00 UTC
+    schedule="0 20 * * *",   # daily 20:00 UTC
     start_date=pendulum.datetime(2026, 10, 1, tz="UTC"),
     catchup=False,           # each run is a full pull, so past dates add nothing
     max_active_runs=1,

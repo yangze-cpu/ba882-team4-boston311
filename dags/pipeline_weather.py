@@ -76,7 +76,7 @@ def raw_schema():
     # Inside the Deployment's Tuesday 19:00-23:00 UTC wake window, 15 minutes after it wakes and ahead of
     # boston311_pipeline at 20:00. A UTC start_date keeps the cron in UTC, like the wake window, so the
     # 11/1 DST change moves neither.
-    schedule="15 19 * * 2",
+    schedule="15 19 * * *",
     start_date=pendulum.datetime(2026, 10, 20, tz="UTC"),
     catchup=False,
     max_active_runs=1,
