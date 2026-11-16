@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: int_weather__daily
+    description: >
+      One row per calendar date (no gaps), with daily flags (freeze-thaw, wet, heavy rain, snow, icing,
+      wind-advisory gust) and trailing 3/7/14/30-day windows ending on that date.
+    columns:
+      - name: weather_date
+        tests:
+          - unique
+          - not_null
+      - name: is_observed
+        description: False on a date NOAA hasn't published; that day's values are null.
+        tests:
+          - not_null
+
+  - name: int_weather__as_of
+    description: >
+      Weather features keyed by the date a case opened (as_of_date), built from the windows ending
+      weather_lag_days earlier (dbt var, default 4) so training and scoring see the same lagged weather.
+      Join from fct_case_features on as_of_date = date(c.open_date, 'America/New_York').
+    columns:
+      - name: as_of_date
+        tests:
+          - unique
+          - not_null
+      - name: wx_through_date
+        description: Last weather date in the windows (as_of_date minus weather_lag_days).
+      - name: wx_is_window_complete
+        description: >
+          True when every day in the 7- and 30-day windows was observed. False for the first 29 days of
+          the history and around any NOAA gap. Train and score on the same rule.

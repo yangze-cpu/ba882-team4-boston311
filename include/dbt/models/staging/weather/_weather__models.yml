@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_weather__daily
+    description: >
+      Daily weather at Boston Logan, one row per date (latest load wins), cast from strings to numbers
+      and flags. Units: °F, inches, mph.
+    columns:
+      - name: weather_date
+        tests:
+          - unique
+          - not_null
+      - name: station_id
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['USW00014739']
+      # These three were present on every day pulled so far; a gap is worth a look but shouldn't stop the build.
+      - name: tmax_f
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: tmin_f
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: prcp_in
+        tests:
+          - not_null:
+              config:
+                severity: warn

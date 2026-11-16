@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: fct_cases
+    description: "One current row per NEW SYSTEM 311 case (all services), upserted daily on case_id."
+    columns:
+      - name: case_id
+        tests:
+          - unique
+          - not_null
+      - name: open_date
+        tests:
+          - not_null            # also catches timestamp strings that failed to parse
+      - name: service_name
+        tests:
+          - not_null:
+              config:
+                severity: warn  # a few raw rows have no service; warn, don't fail
+      - name: on_time
+        tests:
+          - accepted_values:
+              values: ['ONTIME', 'OVERDUE']
+              config:
+                where: "case_status = 'Closed'"
+
+  - name: dim_date
+    description: "One row per calendar day with weekend, holiday and business-day flags."
+    columns:
+      - name: date_day
+        tests:
+          - unique
+          - not_null
+
+  - name: mart_benchmark_weekly
+    description: "Weekly on-time rates (311 rule and CityScore-style business-day rule) vs the city goal."
+    columns:
+      - name: service_name
+        tests:
+          - not_null
+      - name: week_start
+        tests:
+          - not_null
+
+  - name: fct_case_features
+    description: "One row per case in the model services: label, split and features known at open."
+    columns:
+      - name: case_id
+        tests:
+          - unique
+          - not_null
+      - name: is_overdue
+        tests:
+          - accepted_values:
+              values: [0, 1]
+              quote: false
+              config:
+                where: "is_overdue is not null"
+      - name: split
+        tests:
+          - accepted_values:
+              values: ['train', 'validation', 'test']
+              config:
+                where: "split is not null"

@@ -1,0 +1,13 @@
+boston311:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      # oauth = Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS
+      # locally, the Deployment's credentials on Astro)
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT') }}"
+      dataset: boston311
+      location: US
+      threads: 4
+      timeout_seconds: 300

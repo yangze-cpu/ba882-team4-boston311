@@ -1,0 +1,10 @@
+astro
+.git
+.env
+*.json.key
+sa-key.json
+*-key.json
+sample_data/
+include/dbt/target
+include/dbt/logs
+include/dbt/dbt_packages
