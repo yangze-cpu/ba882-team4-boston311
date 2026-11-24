@@ -75,6 +75,19 @@ models:
         tests:
           - not_null
 
+  - name: mart_neighborhood_performance
+    description: "Dashboard (Neighborhood Map): one row per service per neighborhood, cases opened since model_start_date. Same overdue rule as mart_service_performance_weekly; neighborhood is the 311 record's own field."
+    columns:
+      - name: service_name
+        tests:
+          - not_null
+      - name: neighborhood
+        tests:
+          - not_null
+      - name: cases_opened
+        tests:
+          - not_null
+
   - name: mart_service_snapshot
     description: "Dashboard (Overview): one row per service as of the latest run. Backlog, last 7/28 days activity, on-time rate for the last 28 days, city goal where one exists."
     columns:

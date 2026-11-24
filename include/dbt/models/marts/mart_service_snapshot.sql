@@ -4,30 +4,31 @@
 
 {{ config(materialized='table') }}
 
-with cases as (
+with as_of as (
 
-    select
-        service_name,
-        case_status,
-        open_date,
-        close_date,
-        target_close_date,
-        last_loaded_at,
-        case
-            when target_close_date is null then null
-            when target_close_date >= current_timestamp() then null
-            when case_status = 'Closed' then if(close_date > target_close_date, 1, 0)
-            else 1
-        end as is_overdue
-    from {{ ref('fct_cases') }}
-    where service_name is not null
+    -- "Now" is the last load, not the clock: case statuses are only as fresh as that load, so a
+    -- target that passed since then can't be judged yet. In a scheduled run the two are the same.
+    select max(last_loaded_at) as data_as_of from {{ ref('fct_cases') }}
 
 ),
 
-as_of as (
+cases as (
 
-    -- The last load, not "now": the deployment only wakes up for scheduled runs.
-    select max(last_loaded_at) as data_as_of from cases
+    select
+        c.service_name,
+        c.case_status,
+        c.open_date,
+        c.close_date,
+        c.target_close_date,
+        case
+            when c.target_close_date is null then null
+            when c.target_close_date >= a.data_as_of then null
+            when c.case_status = 'Closed' then if(c.close_date > c.target_close_date, 1, 0)
+            else 1
+        end as is_overdue
+    from {{ ref('fct_cases') }} c
+    cross join as_of a
+    where c.service_name is not null
 
 ),
 

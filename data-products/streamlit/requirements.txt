@@ -1,0 +1,6 @@
+streamlit>=1.50,<2
+altair>=5.5
+pandas
+pyarrow
+google-cloud-bigquery[pandas]
+db-dtypes

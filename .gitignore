@@ -225,3 +225,6 @@ sa-key.json
 include/dbt/logs/
 include/dbt/dbt_packages/
 include/dbt/.user.yml
+
+# Dashboard app: local sample data built from the public API
+data-products/streamlit/local_data/

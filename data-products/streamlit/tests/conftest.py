@@ -1,0 +1,202 @@
+"""Small hand-made marts, so page tests run with no BigQuery and no network.
+
+Three services over six weeks. Sidewalk Repair has no city goal and no eligible cases in its
+latest week (so its rates are missing there); Needle Pickup has nothing eligible in 28 days.
+"""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+APP_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(APP_DIR))
+
+import data  # noqa: E402
+
+WEEKS = pd.date_range("2026-09-28", periods=6, freq="W-MON")
+AS_OF = pd.Timestamp("2026-11-03 20:00:47", tz="UTC")
+
+
+def _weekly() -> pd.DataFrame:
+    rows = []
+    spec = {
+        # service: (opened per week, on-time rate per week, median days to close)
+        "Pothole": ([70, 82, 76, 66, 59, 20], [0.30, 0.36, 0.35, 0.36, 0.34, 0.25], 0.9),
+        "Street Light Outage": ([120, 110, 132, 99, 105, 79], [0.48, 0.52, 0.40, 0.39, 0.37, None], 6.5),
+        "Sidewalk Repair": ([30, 28, 35, 31, 33, 12], [0.20, 0.18, 0.17, 0.15, 0.16, None], 21.0),
+    }
+    for service, (opened, rates, median_days) in spec.items():
+        for week, n, rate in zip(WEEKS, opened, rates):
+            eligible = 0 if rate is None else n
+            overdue = None if rate is None else round(n * (1 - rate))
+            closed = round(n * 0.7)
+            rows.append({
+                "service_name": service,
+                "week_start": week,
+                "is_model_service": service != "Sidewalk Repair",
+                "cases_opened": n,
+                "cases_closed": closed,
+                "eligible_cases": eligible,
+                "overdue_cases": overdue,
+                "overdue_rate": None if rate is None else 1 - rate,
+                "on_time_rate": rate,
+                "median_days_to_close": median_days,
+                "open_now": n - closed,
+                "open_past_target_now": 0 if rate is None else round((n - closed) * 0.9),
+            })
+    return pd.DataFrame(rows)
+
+
+def _snapshot() -> pd.DataFrame:
+    return pd.DataFrame([
+        {"service_name": "Pothole", "is_model_service": True, "city_goal": 0.80,
+         "open_now": 522, "open_past_target_now": 522, "share_of_open_past_target": 1.0,
+         "opened_last_7d": 57, "closed_last_7d": 36, "opened_last_28d": 290,
+         "on_time_rate_last_28d": 0.3406, "eligible_last_28d": 311},
+        {"service_name": "Street Light Outage", "is_model_service": True, "city_goal": 0.80,
+         "open_now": 1101, "open_past_target_now": 935, "share_of_open_past_target": 0.8492,
+         "opened_last_7d": 121, "closed_last_7d": 60, "opened_last_28d": 420,
+         "on_time_rate_last_28d": 0.3746, "eligible_last_28d": 247},
+        {"service_name": "Sidewalk Repair", "is_model_service": False, "city_goal": None,
+         "open_now": 2044, "open_past_target_now": 2044, "share_of_open_past_target": 1.0,
+         "opened_last_7d": 132, "closed_last_7d": 35, "opened_last_28d": 540,
+         "on_time_rate_last_28d": 0.1742, "eligible_last_28d": 533},
+        {"service_name": "Needle Pickup", "is_model_service": False, "city_goal": None,
+         "open_now": 0, "open_past_target_now": 0, "share_of_open_past_target": None,
+         "opened_last_7d": 3, "closed_last_7d": 3, "opened_last_28d": 9,
+         "on_time_rate_last_28d": None, "eligible_last_28d": 0},
+    ]).assign(data_as_of=AS_OF)
+
+
+def _benchmark() -> pd.DataFrame:
+    rows = []
+    spec = {
+        "Pothole": [0.33, 0.41, 0.36, 0.45, 0.38, 0.47],
+        "Street Light Outage": [0.52, 0.58, 0.44, 0.39, 0.42, None],
+    }
+    for service, rates in spec.items():
+        for week, rate in zip(WEEKS, rates):
+            rows.append({
+                "service_name": service,
+                "week_start": week,
+                "eligible_cases": 0 if rate is None else 60,
+                "on_time_rate_311": None if rate is None else rate - 0.05,
+                "on_time_rate_cityscore": rate,
+                "city_goal": 0.80,
+                "score": None if rate is None else rate / 0.80,
+            })
+    return pd.DataFrame(rows)
+
+
+def _neighborhoods() -> pd.DataFrame:
+    frame = pd.DataFrame(
+        [
+            ("Pothole", "Dorchester", 120, 100, 70, 30, 25),
+            ("Pothole", "Roxbury", 80, 60, 30, 20, 12),
+            ("Pothole", "Back Bay", 40, 40, 10, 5, 4),
+            ("Pothole", "Longwood", 6, 4, 3, 2, 2),              # too few judged cases to rate
+            ("Street Light Outage", "Dorchester", 200, 150, 90, 60, 50),
+            ("Street Light Outage", "Roxbury", 90, 80, 60, 30, 25),
+            ("Sidewalk Repair", "Dorchester", 50, 50, 45, 40, 40),
+            ("Needle Pickup", "Fenway", 9, 3, 0, 0, 0),          # nothing to rate anywhere
+        ],
+        columns=["service_name", "neighborhood", "cases_opened", "eligible_cases", "overdue_cases",
+                 "open_now", "open_past_target_now"],
+    )
+    frame["overdue_rate"] = frame["overdue_cases"] / frame["eligible_cases"]
+    frame["on_time_rate"] = 1 - frame["overdue_rate"]
+    return frame
+
+
+# --- the model team's views (Early Warning page) ------------------------------------------------
+# The clock is fixed at NOW. Ten open streetlight cases scored Nov 23: six flagged (score 0.5+,
+# SL-106 exactly at the cut), three of those reach their target within 3 days of NOW (SL-104 is
+# already a day past it). Flagged by neighborhood: North End 3, Dorchester 2, Back Bay 1.
+NOW = pd.Timestamp("2026-11-24 14:00", tz="UTC")
+SCORED = pd.Timestamp("2026-11-23")
+
+
+def _at_risk() -> pd.DataFrame:
+    rows = [
+        # case, neighborhood, team, district, score, days since opened
+        ("SL-101", "North End", "PWD Street Lighting", "1B", 0.88, 12.5),
+        ("SL-102", "North End", "PWD Street Lighting", "1B", 0.81, 4.0),
+        ("SL-103", "Dorchester", "PWD Street Lighting", "7", 0.74, 13.5),
+        ("SL-104", "North End", "BTD Asset Management", "1B", 0.66, 15.0),
+        ("SL-105", "Dorchester", "PWD Street Lighting", "7", 0.58, 2.0),
+        ("SL-106", "Back Bay", "PWD Street Lighting", "10A", 0.50, 8.0),
+        ("SL-107", "Back Bay", "PWD Street Lighting", "10A", 0.49, 9.0),
+        ("SL-108", "Roxbury", "PWD Street Lighting", "10A", 0.42, 12.0),
+        ("SL-109", "Roxbury", "PWD Street Lighting", "10A", 0.31, 1.0),
+        ("SL-110", "Dorchester", "PWD Street Lighting", "7", 0.17, 3.0),
+    ]
+    frame = pd.DataFrame(rows, columns=["case_id", "neighborhood", "team_at_open",
+                                        "public_works_district", "overdue_prob", "age_days"])
+    frame["open_date"] = NOW - pd.to_timedelta(frame.pop("age_days"), unit="D")
+    frame["risk_pct_rank"] = frame["overdue_prob"].rank(ascending=False, method="min").sub(1) / (len(frame) - 1)
+    return frame.assign(service_name="Street Light Outage", target_window_hours=336,
+                        scored_date=SCORED, training_run_id="run_20261116")
+
+
+def pothole_scores() -> pd.DataFrame:
+    """Two open potholes (24-hour target): one flagged in Roxbury, due in under a day."""
+    return pd.DataFrame({
+        "case_id": ["PH-201", "PH-202"], "service_name": "Pothole",
+        "neighborhood": ["Roxbury", "Dorchester"], "team_at_open": "PWD Highway Maintenance",
+        "public_works_district": ["10A", "7"], "open_date": [NOW - pd.Timedelta(hours=10)] * 2,
+        "target_window_hours": 24, "overdue_prob": [0.77, 0.35], "scored_date": SCORED,
+        "training_run_id": "run_20261116", "risk_pct_rank": [0.0, 1.0],
+    })
+
+
+def _model_health() -> pd.DataFrame:
+    """An older run, the latest successful one, and a newer failed run with no metrics."""
+    return pd.DataFrame({
+        "run_id": ["run_20261109", "run_20261123", "run_20261124"],
+        "created_at": pd.to_datetime(["2026-11-09 21:00", "2026-11-23 21:03", "2026-11-24 09:00"], utc=True),
+        "status": ["success", "success", "failed"],
+        "auc": [0.612, 0.654911, None], "baseline_auc": [0.600, 0.607125, None],
+        "prec": [0.61, 0.691643, None], "rec": [0.52, 0.666667, None], "val_rows": [400, 591, None],
+    })
+
+
+def _live_eval() -> pd.DataFrame:
+    """Twenty judged cases: 11 flagged (8 went overdue, 73%), 9 not (6, 67%); one still unknown."""
+    probs = [0.8] * 11 + [0.3] * 9 + [0.6]
+    actual = [1] * 8 + [0] * 3 + [1] * 6 + [0] * 3 + [None]
+    return pd.DataFrame({
+        "case_id": [f"LE-{n}" for n in range(len(probs))],
+        "service_name": ["Pothole"] * 5 + ["Street Light Outage"] * (len(probs) - 5),
+        "open_date": NOW - pd.Timedelta(days=20), "scored_date": pd.Timestamp("2026-11-16"),
+        "training_run_id": "run_20261109", "overdue_prob": probs,
+        "actual": pd.array(actual, dtype="Int64"),
+    })
+
+
+FRAMES = {
+    "mart_service_snapshot": _snapshot,
+    "mart_service_performance_weekly": _weekly,
+    "mart_benchmark_weekly": _benchmark,
+    "mart_neighborhood_performance": _neighborhoods,
+    "v_at_risk_cases": _at_risk,
+    "v_model_health": _model_health,
+    "live_eval_cases": _live_eval,
+}
+
+
+def fake_load(name: str) -> pd.DataFrame:
+    """A fixture frame through the same cleaning the app applies (explicit types for model views)."""
+    frame = FRAMES[name]()
+    return data._typed(frame, name) if name in data.MODEL_VIEWS else data._tidy(frame)
+
+
+@pytest.fixture(autouse=True)
+def fake_marts(monkeypatch):
+    """Every test reads the frames above; data._tidy / data._typed still run, as they do in the
+    app, and the clock is fixed at NOW.
+    (AppTest.from_file resolves a relative path against the test file, so tests pass absolute paths.)"""
+    monkeypatch.setattr(data, "load", fake_load)
+    monkeypatch.setattr(data, "now", lambda: NOW)
+    monkeypatch.chdir(APP_DIR)

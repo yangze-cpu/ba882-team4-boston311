@@ -1,6 +1,11 @@
 # Dashboard: Overview and Service Performance pages
 
-The Looker Studio report reads only dbt marts in BigQuery, so every number on these two pages is
+**A Streamlit app in `data-products/streamlit/` builds these pages from the same marts** (run,
+test and deploy steps are in its README). It sits alongside the team's Looker Studio report and does
+not replace it. The notes below were written for the Looker version of these two pages and are kept
+for the chart definitions.
+
+The dashboard reads only dbt marts in BigQuery, so every number on these two pages is
 version-controlled SQL. Neighborhood Map and Demographic Analysis are Yangze's pages; they go in
 the same report and get added to the `boston311_dashboard` exposure in
 `include/dbt/models/exposures.yml`.

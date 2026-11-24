@@ -1,0 +1,7 @@
+# Tests and dev/build_local_data.py. The deployed app only needs requirements.txt.
+-r requirements.txt
+pytest
+duckdb
+sqlglot
+requests
+pyyaml
