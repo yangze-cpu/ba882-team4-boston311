@@ -5,7 +5,7 @@
 -- that load (in a scheduled run the two are the same moment).
 -- Cases opened since model_start_date, so every service is on one stable target rule.
 
-{{ config(materialized='table', enabled=false) }}
+{{ config(materialized='table', tags=['dashboard']) }}
 
 with as_of as (
 

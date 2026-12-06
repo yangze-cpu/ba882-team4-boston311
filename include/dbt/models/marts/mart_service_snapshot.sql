@@ -2,7 +2,7 @@
 -- Backlog counts cover every open case, however old; recent-activity and on-time columns use the
 -- same overdue rule as mart_service_performance_weekly.
 
-{{ config(materialized='table', enabled=false) }}
+{{ config(materialized='table', tags=['dashboard']) }}
 
 with as_of as (
 

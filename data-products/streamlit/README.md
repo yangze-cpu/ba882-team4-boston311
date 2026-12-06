@@ -37,7 +37,7 @@ streamlit run app.py
 
 If a mart isn't in BigQuery (today that is `mart_neighborhood_performance`, until the pipeline
 builds it), the app runs the same SQL from `queries/` on `fct_cases` instead, so it works either way.
-The two service marts are read from the views that already exist in BigQuery.
+The two service marts are dbt tables, rebuilt by every scheduled run.
 
 ## How it fits together
 

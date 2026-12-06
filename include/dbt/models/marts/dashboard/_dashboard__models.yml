@@ -1,0 +1,46 @@
+version: 2
+
+# Report-facing views for the map and ACS pages. Same names and columns as the views first deployed
+# by hand on 2026-11-17 (docs/dashboard/integrate_dashboard_20261117.sql), now rebuilt by `dbt build`
+# in boston311_pipeline. The service marts they reconcile with are mart_service_snapshot and
+# mart_service_performance_weekly in marts/. Dashboard tests warn instead of fail, so a report-only
+# issue never blocks the ML chain.
+
+models:
+  - name: v_dashboard_cases
+    description: "fct_cases (non-null service) plus Monday week_start and the shared overdue label dashboard_is_overdue, judged as of the last load."
+    columns:
+      - name: case_id
+        tests:
+          - unique:
+              config: {severity: warn}
+      - name: dashboard_is_overdue
+        tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+              config: {severity: warn, where: "dashboard_is_overdue is not null"}
+
+  - name: v_dashboard_geo_cases
+    description: "Case-level geo/ACS attributes with the shared label, for the map and ACS pages."
+    columns:
+      - name: case_id
+        tests:
+          - unique:
+              config: {severity: warn}
+
+  - name: mart_dashboard_neighborhood_map
+    description: "Neighborhood Map page: one row per neighborhood, service and week, with the polygon."
+
+  - name: mart_dashboard_tract_equity
+    description: "ACS page: one row per tract, service and week; only cases with exactly one neighborhood and tract match."
+
+seeds:
+  - name: city_goals
+    description: "CityScore goals per service (static reference)."
+    columns:
+      - name: service_name
+        tests:
+          - unique
+          - not_null

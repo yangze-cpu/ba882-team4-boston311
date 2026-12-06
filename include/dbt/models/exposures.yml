@@ -6,14 +6,18 @@ exposures:
   - name: boston311_dashboard
     label: Boston 311 Overdue Early Warning dashboard
     type: dashboard
-    maturity: low
+    maturity: medium
+    url: https://lookerstudio.google.com/reporting/8325f1aa-9555-4958-ba66-23081add30c7
     description: >
-      The team's Looker Studio report (Yangze) and the Streamlit app in data-products/streamlit
-      (Adam), which has Overview, Service Performance, Neighborhood Map and Early Warning pages.
+      The team's Looker Studio report (Yangze: Neighborhood Map and ACS pages, plus the service marts)
+      and the Streamlit app in data-products/streamlit (Adam), which has Overview, Service Performance,
+      Neighborhood Map and Early Warning pages.
     depends_on:
       - ref('mart_benchmark_weekly')
       - ref('mart_neighborhood_performance')
-      # Also read, but not listed while their dbt models are disabled (see marts/_marts.yml):
-      # mart_service_performance_weekly and mart_service_snapshot, which are hand-deployed views for now.
+      - ref('mart_service_performance_weekly')
+      - ref('mart_service_snapshot')
+      - ref('mart_dashboard_neighborhood_map')
+      - ref('mart_dashboard_tract_equity')
     owner:
       name: Adam Schuler and Yangze Li
