@@ -3,3 +3,4 @@ google-cloud-bigquery
 dbt-bigquery==1.12.1
 # keep Airflow's OpenTelemetry version; dbt would otherwise upgrade it and break Airflow imports
 opentelemetry-api==1.42.1
+google-genai==3.7.0

@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: genai
+    schema: genai
+    config:
+      tags: ['genai']
+    tables:
+      - name: closure_comment_labels
+        description: >
+          One Gemini label per distinct closure comment (and prompt version), written by the
+          genai_closure_quality DAG (include/genai_closure.py). comment_hash = TO_HEX(SHA256(comment)).
+        columns:
+          - name: category
+            tests:
+              - accepted_values:
+                  arguments:
+                    values: ['repaired', 'referred_to_other_party', 'no_issue_found', 'duplicate',
+                             'completed_no_detail', 'other']
