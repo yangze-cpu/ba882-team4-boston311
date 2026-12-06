@@ -35,9 +35,9 @@ gcloud auth application-default login   # once
 streamlit run app.py
 ```
 
-If `mart_service_snapshot` or `mart_service_performance_weekly` isn't in BigQuery yet (their PR is
-merged but the pipeline hasn't run), the app runs the same SQL from `queries/` on `fct_cases`
-instead, so it works either way.
+If a mart isn't in BigQuery (today that is `mart_neighborhood_performance`, until the pipeline
+builds it), the app runs the same SQL from `queries/` on `fct_cases` instead, so it works either way.
+The two service marts are read from the views that already exist in BigQuery.
 
 ## How it fits together
 

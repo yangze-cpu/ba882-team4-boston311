@@ -62,6 +62,10 @@ models:
               config:
                 where: "split is not null"
 
+  # mart_service_performance_weekly and mart_service_snapshot are disabled for now (enabled=false in
+  # each model, and in tests/assert_dashboard_marts_consistent.sql). BigQuery already has views with
+  # these names, deployed by hand for the Looker report (docs/dashboard/integrate_dashboard_20261117.sql),
+  # and a dbt build would replace them. Enable these once the team has agreed on one clock for "overdue".
   - name: mart_service_performance_weekly
     description: "Dashboard (Service Performance): one row per service per week opened, every service, since model_start_date. Overdue rule matches fct_case_features."
     columns:

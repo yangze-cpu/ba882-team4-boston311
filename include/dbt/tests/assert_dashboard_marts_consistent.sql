@@ -1,6 +1,8 @@
 -- Fails on any row the dashboard would show wrong: a duplicate service-week, a rate outside 0-1,
 -- or counts that can't add up (more closed, eligible or open than opened).
 
+{{ config(enabled=false) }}
+
 with weekly as (
 
     select
