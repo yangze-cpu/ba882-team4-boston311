@@ -1,8 +1,14 @@
 """
 ## Boston 311: ML pipeline (MLOps)
 
-ml_boston311_overdue (weekly): register_model -> create_dataset -> train_model -> register_run
-ml_boston311_score   (daily):  score open, still-unlabeled cases into mlops.predictions
+ml_boston311_overdue: register_model -> create_dataset -> train_model -> register_run
+ml_boston311_score  : score open, still-unlabeled cases into mlops.predictions
+
+Scheduling (data-aware, no clock times): boston311_pipeline (Tuesdays 20:00 UTC) updates the
+asset fct_case_features when its dbt_build succeeds -> ml_boston311_overdue retrains -> its
+register_run updates the asset training_run -> ml_boston311_score scores open cases.
+So the chain runs weekly, in order, inside the Tuesday 19:00-23:00 UTC wake window, and a slow
+or failed data load never lets the model train or score on stale features.
 
 Reads boston311.fct_case_features (label is_overdue, split train/validation/test).
 Logs every run to mlops.model / mlops.dataset / mlops.training_run.
@@ -15,7 +21,12 @@ import os
 from datetime import timedelta
 
 import pendulum
-from airflow.sdk import dag, task
+from airflow.sdk import Asset, dag, task
+
+# Same URI as in boston311_pipeline.py: updated by its dbt_build.
+CASE_FEATURES = Asset("bigquery://ba882-team4-boston311/boston311/fct_case_features")
+# Updated by register_run below; ml_boston311_score is scheduled on it.
+TRAINING_RUN = Asset("bigquery://ba882-team4-boston311/mlops/training_run")
 
 GCP_PROJECT = os.environ.get("GCP_PROJECT", "")
 MODEL_ID = "boston311_overdue"
@@ -62,8 +73,7 @@ def baseline_auc() -> float:
 
 
 @dag(
-    # Deployment is awake 19:00-23:00 UTC; the daily data pipeline runs at 20:00 UTC.
-    schedule="0 21 * * 1",   # Mondays 21:00 UTC (4 PM EST), after that day's data load
+    schedule=[CASE_FEATURES],   # runs when boston311_pipeline's dbt_build succeeds (weekly)
     start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
@@ -132,7 +142,7 @@ def ml_boston311_overdue():
         print(metrics)
         return {"model_name": model_name, "metrics": metrics}
 
-    @task
+    @task(outlets=[TRAINING_RUN])
     def register_run(result: dict, dataset_id: str, ds_nodash=None, run_id=None) -> None:
         """Log params, metrics, and the model artifact path."""
         rid = f"run_{ds_nodash}"
@@ -162,7 +172,7 @@ def ml_boston311_overdue():
 
 
 @dag(
-    schedule="0 21 * * *",   # daily 21:00 UTC, after the 20:00 UTC data pipeline
+    schedule=[TRAINING_RUN],   # runs right after each training run is logged (weekly)
     start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
