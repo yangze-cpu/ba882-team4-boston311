@@ -15,7 +15,7 @@ Only distinct comments are labeled, keyed by SHA-256 of the text (dbt joins on T
 only ones not labeled before, so a weekly run sends just the new wording.
 
 Try it from Cloud Shell with your own login (no writes):
-    pip install google-genai==3.7.0 google-cloud-bigquery
+    pip install "google-genai>=2.30" google-cloud-bigquery
     python -m include.genai_closure --sample 20
 """
 

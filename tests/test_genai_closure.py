@@ -1,6 +1,6 @@
 """Offline checks for include/genai_closure.py: a fake Gemini client, no GCP calls.
 
-    pip install pytest pydantic pyyaml google-genai==3.7.0
+    pip install pytest pydantic pyyaml "google-genai>=2.30"
     python -m pytest tests/test_genai_closure.py -q
 """
 
