@@ -1,0 +1,8 @@
+# What `gcloud builds submit` uploads. Without this file the local virtualenv goes up too.
+.venv/
+__pycache__/
+.pytest_cache/
+local_data/
+tests/
+dev/
+.gcloudignore

@@ -8,3 +8,4 @@ sample_data/
 include/dbt/target
 include/dbt/logs
 include/dbt/dbt_packages
+data-products
