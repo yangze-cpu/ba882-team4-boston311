@@ -1,0 +1,12 @@
+version: 2
+
+# Geo / Census ACS objects the dashboard joins to. They are built outside this dbt project
+# (neighborhood boundaries and ACS tract estimates in the boston311_geo dataset).
+sources:
+  - name: boston311_geo
+    schema: boston311_geo
+    tables:
+      - name: v_cases_geo_acs
+        description: "One row per case_id with its spatial neighborhood, census tract and tract ACS estimates."
+      - name: v_neighborhood
+        description: "Neighborhood polygons (geography) keyed by neighborhood_id."
