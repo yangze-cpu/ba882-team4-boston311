@@ -3,6 +3,6 @@ google-cloud-bigquery
 dbt-bigquery==1.12.1
 # keep Airflow's OpenTelemetry version; dbt would otherwise upgrade it and break Airflow imports
 opentelemetry-api==1.42.1
-# >=2.30 has the client and structured-output API used in include/genai_closure.py; no upper pin, so it
-# resolves to whatever the Astro image allows (its Google provider pulls google-cloud-aiplatform, which needs <3)
-google-genai>=2.30
+# GenAI (include/genai_closure.py). dbt-bigquery 1.12 pulls google-cloud-aiplatform, which needs
+# google-genai >=1.66,<2; 1.66+ has the client (enterprise=True) and structured-output API used here.
+google-genai>=1.66
