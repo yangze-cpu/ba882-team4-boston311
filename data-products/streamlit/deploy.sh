@@ -4,6 +4,8 @@
 # The service account needs to read the marts: BigQuery Data Viewer on the boston311 dataset and
 # BigQuery Job User on the project. README.md has the one-time commands to create it.
 
+set -euo pipefail   # stop at the first failure, so a broken build never deploys
+
 PROJECT_ID=ba882-team4-boston311
 SERVICE_NAME=boston311-dashboard
 REGION=us-central1
@@ -11,7 +13,7 @@ REPO=cloud-run-source-deploy
 IMAGE=${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPO}/${SERVICE_NAME}
 SA=sa-dashboard@${PROJECT_ID}.iam.gserviceaccount.com
 
-gcloud config set project ${PROJECT_ID}
+# Every command names the project, so this never changes your gcloud default project.
 
 echo "======================================================"
 echo "ensure Artifact Registry repo exists"
@@ -26,7 +28,7 @@ echo "======================================================"
 echo "build in cloud (Cloud Build)"
 echo "======================================================"
 
-gcloud builds submit --tag ${IMAGE} .
+gcloud builds submit --tag ${IMAGE} --project ${PROJECT_ID} .
 
 echo "======================================================"
 echo "deploy to Cloud Run"
@@ -34,6 +36,7 @@ echo "======================================================"
 
 gcloud run deploy ${SERVICE_NAME} \
     --image ${IMAGE} \
+    --project ${PROJECT_ID} \
     --platform managed \
     --region ${REGION} \
     --allow-unauthenticated \
