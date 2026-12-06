@@ -1,2 +1,139 @@
-# ba882-team4-boston311
-BU BA882 Fall 2026 Team 4: Boston 311 closure quality and overdue early warning. Shared Airflow/dbt pipeline, neighborhood boundaries, Census ACS, and project documentation.
+# Boston 311 Overdue Early Warning
+
+BU BA882 (Fall 2026), Team 4.
+
+Boston's 311 system gives every service request a target close date, and many requests miss it.
+In the May–November 2026 window, only about **30% of Pothole** and **45% of Street Light Outage**
+cases closed on time (311 target rule, dashboard validation of 2026-11-17).
+This project predicts, **when a case opens, whether it will go overdue**, so crews can prioritize
+those cases before they slip. It also reports on-time performance by service, neighborhood and census
+tract, compared with the city's CityScore goals.
+
+The work follows the course's three themes:
+
+1. **Data pipelines:** weekly ingestion of Boston 311 and NOAA weather into BigQuery, modeled with dbt and orchestrated with Airflow on Astronomer.
+2. **Machine learning:** a BigQuery ML model retrained and used for scoring every week, with every run logged.
+3. **Generative AI:** *in progress*, LLM enrichment of 311 closure comments (closure quality).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    API311["Boston 311 API<br/>data.boston.gov (CKAN)"] --> X311
+    NOAA["NOAA NCEI<br/>Boston Logan daily weather"] --> XW
+
+    subgraph AF["Airflow on Astronomer — Tuesdays, 19:00–23:00 UTC wake window"]
+        XW["pipeline_weather<br/>Tue 19:15 UTC"]
+        X311["boston311_pipeline<br/>Tue 20:00 UTC<br/>extract → load → dbt build"]
+        TR["ml_boston311_overdue<br/>(train)"]
+        SC["ml_boston311_score<br/>(score)"]
+        X311 -- "asset: fct_case_features" --> TR
+        TR -- "asset: training_run" --> SC
+    end
+
+    XW --> GCS[(GCS raw files)]
+    X311 --> GCS
+    GCS --> RAW[(BigQuery boston311_raw)]
+    RAW --> DBT["dbt: staging → intermediate → marts"]
+    DBT --> FEAT[(fct_case_features)]
+    DBT --> DASH[(dashboard views)]
+    FEAT --> TR
+    TR --> ML[(mlops.* tracking tables<br/>+ BQML model)]
+    SC --> PRED[(mlops.predictions)]
+    DASH --> LS["Looker Studio report"]
+```
+
+## Pipelines
+
+The Astronomer Deployment hibernates except **Tuesdays 19:00–23:00 UTC**, so every pipeline runs
+weekly inside that window. The 311 and weather sources update daily; a weekly cadence meets the course
+minimum and covers every new case, because each 311 run is a full pull.
+
+| DAG | Purpose | Schedule | Depends on |
+|---|---|---|---|
+| `pipeline_weather` | Pull the last 14 days of NOAA weather (with schema and volume checks) → GCS → `boston311_raw.raw_weather` → dbt weather models and source freshness | **Tuesdays 19:15 UTC** (cron) | — |
+| `boston311_pipeline` | Full pull of all NEW SYSTEM 311 cases (schema and volume checks) → GCS → `boston311_raw.raw_311` → `dbt build` of the whole project, including the dashboard views | **Tuesdays 20:00 UTC** (cron) | Weather loaded at 19:15 |
+| `ml_boston311_overdue` | Create the `mlops` tables if missing, train a logistic regression in BigQuery ML on the train split, evaluate on validation, compare with a service-only baseline, log the run | **Data-triggered**: when `boston311_pipeline`'s `dbt_build` updates the `fct_case_features` asset | `boston311_pipeline` |
+| `ml_boston311_score` | Score every open case not yet labeled with the latest *successful* model → `mlops.predictions` | **Data-triggered**: when a training run is logged (`training_run` asset) | `ml_boston311_overdue` |
+
+Each DAG's docstring has the details; the weather design is in [`docs/weather/README.md`](docs/weather/README.md).
+
+## Data model (dbt, `include/dbt`)
+
+| Layer | Models | Materialization |
+|---|---|---|
+| **staging** | `stg_311__cases`, `stg_weather__daily` | views |
+| **intermediate** | `int_weather__daily`, `int_weather__as_of` (weather lagged 4 days, the same in training and scoring) | views |
+| **marts** | `fct_cases` (one current row per case, incremental merge; opening-state columns frozen), `fct_case_features` (label, time-based split, features known at open), `mart_benchmark_weekly` (311 and CityScore-style on-time rates vs goal), `dim_date`, `dim_weather_daily` | tables |
+| **marts/dashboard** | `v_dashboard_cases`, `mart_service_snapshot`, `mart_service_performance_weekly`, `v_dashboard_geo_cases`, `mart_dashboard_neighborhood_map`, `mart_dashboard_tract_equity` | views (feed Looker Studio) |
+| **seeds** | `holidays`, `city_goals` | tables |
+
+Key settings live in `dbt_project.yml` `vars`: the model services (`Pothole`, `Street Light Outage`),
+the model start date (2026-05-01), the validation/test split dates and the weather lag.
+Tests cover keys, accepted values, weather completeness and plausibility, and dashboard consistency.
+
+The geo/ACS inputs the map and equity pages join to (`boston311_geo.v_cases_geo_acs`,
+`boston311_geo.v_neighborhood`) are declared as dbt sources.
+
+## Machine learning
+
+- **Target:** `is_overdue`, defined from dates: a case closed after its target, or still open past it. Cases whose target has not passed yet have no label; those are the ones scored.
+- **Split:** by open date: train before 2026-09-01, validation to 2026-09-21, test after. The test split is never used in training or model selection.
+- **Features:** service, team at open, neighborhood, public works district, report source, target window, day of week, hour, and the team's open backlog at the moment the case opened.
+- **Model:** BigQuery ML logistic regression, class-weighted.
+- **Promotion rule:** a run is `success` only if validation AUC beats a service-only baseline; scoring always uses the latest successful run.
+- **Tracking:** `mlops.model`, `mlops.dataset`, `mlops.training_run` (params, metrics, artifact), `mlops.predictions`.
+
+Latest metrics:
+```sql
+SELECT run_id, status, JSON_VALUE(metrics, '$.auc') AS auc,
+       JSON_VALUE(metrics, '$.baseline_auc') AS baseline_auc, created_at
+FROM `ba882-team4-boston311.mlops.training_run`
+ORDER BY created_at DESC LIMIT 5;
+```
+
+## Dashboard
+
+[Looker Studio report](https://lookerstudio.google.com/reporting/8325f1aa-9555-4958-ba66-23081add30c7):
+Overview, Service Performance, Neighborhood Map and ACS Demographic Analysis.
+Shared metric definitions are in [`docs/dashboard/INTEGRATION.md`](docs/dashboard/INTEGRATION.md).
+
+## Repository layout
+
+```
+dags/                  Airflow DAGs (the four pipelines above)
+include/weather.py     NOAA extract and checks, used by pipeline_weather
+include/dbt/           dbt project: models, seeds, tests, profiles.yml
+tests/                 Offline checks for the weather logic (DuckDB, no GCP needed)
+analysis/              Exploratory analysis scripts
+docs/                  Data notes, weather design, dashboard integration
+Dockerfile, requirements.txt, packages.txt, .astro/   Astronomer runtime image
+```
+
+## Running it
+
+**On Astronomer:** deploy the project (`astro deploy`). The Deployment needs these environment
+variables: `GCP_PROJECT=ba882-team4-boston311`, `GCS_BUCKET=ba882-team4-boston311-raw`, and GCP credentials
+with BigQuery and GCS access. The schedules then run on their own every Tuesday.
+
+**Locally:** copy `.env.example` to `.env`, point `GOOGLE_APPLICATION_CREDENTIALS` at a service account
+key kept outside the repo, then run `astro dev start` and open the Airflow UI at http://localhost:8080.
+
+**dbt only (e.g. in Cloud Shell):**
+```bash
+cd include/dbt
+export GCP_PROJECT=ba882-team4-boston311
+dbt build --project-dir . --profiles-dir .
+```
+
+**Weather logic without GCP:** see [`docs/weather/README.md`](docs/weather/README.md#local-checks-no-gcp-needed).
+
+## Team
+
+| Member | Main areas |
+|---|---|
+| Adam | Service dashboard marts (Overview, Service Performance) |
+| Brian | ML model and MLOps tracking |
+| Nan | 311 ingestion starter DAG; GenAI enrichment |
+| Tianqi | Astro project layout and team pipeline |
+| Yangze | Geo/ACS data, Neighborhood Map and ACS pages, dashboard integration |

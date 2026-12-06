@@ -6,6 +6,10 @@
     dbt_build     : seeds -> stg_311__cases -> fct_cases (merge) -> dim_date / fct_case_features
                     / mart_benchmark_weekly -> tests
 
+Schedule: Tuesdays 20:00 UTC, inside the Deployment's 19:00-23:00 UTC wake window and after
+pipeline_weather (19:15). A successful dbt_build updates the asset `boston311.fct_case_features`,
+which triggers ml_boston311_overdue (train), which then triggers ml_boston311_score.
+
 No service filter here: every service is ingested and kept. Which services the
 model uses is set in dbt (var `model_services` in include/dbt/dbt_project.yml).
 
@@ -19,7 +23,10 @@ from datetime import datetime, timedelta, timezone
 
 import pendulum
 import requests
-from airflow.sdk import dag, task
+from airflow.sdk import Asset, dag, task
+
+# Updated when dbt_build succeeds; ml_boston311_overdue is scheduled on it.
+CASE_FEATURES = Asset("bigquery://ba882-team4-boston311/boston311/fct_case_features")
 
 GCP_PROJECT = os.environ.get("GCP_PROJECT", "")
 GCS_BUCKET = os.environ.get("GCS_BUCKET", "")
@@ -100,7 +107,7 @@ def warehouse_row_count() -> int:
 @dag(
     # The team Deployment hibernates except Tuesdays 19:00-23:00 UTC (the instructor's
     # wake schedule), so the weekly run sits inside that window. Course minimum = weekly.
-    schedule="0 20 * * *",   # daily 20:00 UTC
+    schedule="0 20 * * 2",   # Tuesdays 20:00 UTC
     start_date=pendulum.datetime(2026, 10, 1, tz="UTC"),
     catchup=False,           # each run is a full pull, so past dates add nothing
     max_active_runs=1,
@@ -158,7 +165,7 @@ def boston311_pipeline():
         job.result()
         print(f"loaded {job.output_rows} rows -> {GCP_PROJECT}.{DATASET_RAW}.raw_311")
 
-    @task
+    @task(outlets=[CASE_FEATURES])
     def dbt_build() -> None:
         """Seeds, models and tests in dependency order; a failed test fails the task."""
         subprocess.run(
