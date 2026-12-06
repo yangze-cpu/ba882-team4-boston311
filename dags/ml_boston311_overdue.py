@@ -1,7 +1,7 @@
 """
 ## Boston 311: ML pipeline (MLOps)
 
-ml_boston311_overdue: register_model -> create_dataset -> train_model -> register_run
+ml_boston311_overdue: ensure_tables -> register_model -> create_dataset -> train_model -> register_run
 ml_boston311_score  : score open, still-unlabeled cases into mlops.predictions
 
 Scheduling (data-aware, no clock times): boston311_pipeline (Tuesdays 20:00 UTC) updates the
@@ -81,6 +81,28 @@ def baseline_auc() -> float:
     tags=["boston311", "mlops"],
 )
 def ml_boston311_overdue():
+
+    @task
+    def ensure_tables() -> None:
+        """Create the mlops dataset and tracking tables if they are missing (never alters them)."""
+        run(f"""
+        CREATE SCHEMA IF NOT EXISTS `{GCP_PROJECT}.mlops` OPTIONS (location = "US");
+
+        CREATE TABLE IF NOT EXISTS {tbl("mlops", "model")} (
+          model_id STRING NOT NULL, name STRING, business_problem STRING,
+          ticket_number STRING, owner STRING, created_at TIMESTAMP);
+
+        CREATE TABLE IF NOT EXISTS {tbl("mlops", "dataset")} (
+          dataset_id STRING NOT NULL, model_id STRING, data_version STRING, gcs_path STRING,
+          row_count INT64, feature_count INT64, created_at TIMESTAMP);
+
+        CREATE TABLE IF NOT EXISTS {tbl("mlops", "training_run")} (
+          run_id STRING NOT NULL, model_id STRING, dataset_id STRING, airflow_run_id STRING,
+          params JSON, metrics JSON, artifact STRING, status STRING, created_at TIMESTAMP);
+
+        CREATE TABLE IF NOT EXISTS {tbl("mlops", "predictions")} (
+          case_id STRING NOT NULL, model_id STRING, training_run_id STRING, scored_date DATE,
+          open_date TIMESTAMP, service_name STRING, overdue_prob FLOAT64);""")
 
     @task
     def register_model() -> None:
@@ -168,7 +190,7 @@ def ml_boston311_overdue():
     dataset_id = create_dataset()
     trained = train_model()
     run_logged = register_run(trained, dataset_id)
-    registered >> dataset_id >> trained >> run_logged
+    ensure_tables() >> registered >> dataset_id >> trained >> run_logged
 
 
 @dag(

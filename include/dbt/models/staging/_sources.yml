@@ -5,9 +5,10 @@ sources:
     schema: boston311_raw
     tables:
       - name: raw_311
-        description: "Today's full pull of all NEW SYSTEM 311 cases, all columns as strings."
+        description: "Latest weekly full pull of all NEW SYSTEM 311 cases, all columns as strings."
         config:
           loaded_at_field: "cast(_loaded_at as timestamp)"
+          # boston311_pipeline loads weekly (Tuesdays): warn if a week was missed, error after two.
           freshness:
-            warn_after: {count: 26, period: hour}
-            error_after: {count: 48, period: hour}
+            warn_after: {count: 8, period: day}
+            error_after: {count: 15, period: day}
