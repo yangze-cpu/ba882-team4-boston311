@@ -16,8 +16,9 @@ models:
       - name: dashboard_is_overdue
         tests:
           - accepted_values:
-              values: [0, 1]
-              quote: false
+              arguments:
+                values: [0, 1]
+                quote: false
               config: {severity: warn, where: "dashboard_is_overdue is not null"}
 
   - name: mart_service_performance_weekly

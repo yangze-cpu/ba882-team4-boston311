@@ -19,7 +19,8 @@ models:
       - name: on_time
         tests:
           - accepted_values:
-              values: ['ONTIME', 'OVERDUE']
+              arguments:
+                values: ['ONTIME', 'OVERDUE']
               config:
                 where: "case_status = 'Closed'"
 
@@ -51,13 +52,15 @@ models:
       - name: is_overdue
         tests:
           - accepted_values:
-              values: [0, 1]
-              quote: false
+              arguments:
+                values: [0, 1]
+                quote: false
               config:
                 where: "is_overdue is not null"
       - name: split
         tests:
           - accepted_values:
-              values: ['train', 'validation', 'test']
+              arguments:
+                values: ['train', 'validation', 'test']
               config:
                 where: "split is not null"
