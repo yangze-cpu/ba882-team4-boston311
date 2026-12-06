@@ -36,11 +36,13 @@ flowchart LR
     GCS --> RAW[(BigQuery boston311_raw)]
     RAW --> DBT["dbt: staging → intermediate → marts"]
     DBT --> FEAT[(fct_case_features)]
-    DBT --> DASH[(dashboard views)]
+    DBT --> DASH[(dashboard marts)]
     FEAT --> TR
     TR --> ML[(mlops.* tracking tables<br/>+ BQML model)]
     SC --> PRED[(mlops.predictions)]
     DASH --> LS["Looker Studio report"]
+    DASH --> ST["Streamlit app<br/>(Cloud Run)"]
+    PRED --> ST
 ```
 
 ## Pipelines
@@ -65,7 +67,8 @@ Each DAG's docstring has the details; the weather design is in [`docs/weather/RE
 | **staging** | `stg_311__cases`, `stg_weather__daily` | views |
 | **intermediate** | `int_weather__daily`, `int_weather__as_of` (weather lagged 4 days, the same in training and scoring) | views |
 | **marts** | `fct_cases` (one current row per case, incremental merge; opening-state columns frozen), `fct_case_features` (label, time-based split, features known at open), `mart_benchmark_weekly` (311 and CityScore-style on-time rates vs goal), `dim_date`, `dim_weather_daily` | tables |
-| **marts/dashboard** | `v_dashboard_cases`, `mart_service_snapshot`, `mart_service_performance_weekly`, `v_dashboard_geo_cases`, `mart_dashboard_neighborhood_map`, `mart_dashboard_tract_equity` | views (feed Looker Studio) |
+| **marts (dashboard)** | `mart_service_snapshot`, `mart_service_performance_weekly`, `mart_neighborhood_performance` | tables (feed Streamlit and Looker Studio) |
+| **marts/dashboard** | `v_dashboard_cases`, `v_dashboard_geo_cases`, `mart_dashboard_neighborhood_map`, `mart_dashboard_tract_equity` | views (feed the Looker map and ACS pages) |
 | **seeds** | `holidays`, `city_goals` | tables |
 
 Key settings live in `dbt_project.yml` `vars`: the model services (`Pothole`, `Street Light Outage`),
@@ -94,9 +97,15 @@ ORDER BY created_at DESC LIMIT 5;
 
 ## Dashboard
 
-[Looker Studio report](https://lookerstudio.google.com/reporting/8325f1aa-9555-4958-ba66-23081add30c7):
-Overview, Service Performance, Neighborhood Map and ACS Demographic Analysis.
-Shared metric definitions are in [`docs/dashboard/INTEGRATION.md`](docs/dashboard/INTEGRATION.md).
+- **Streamlit app** ([`data-products/streamlit`](data-products/streamlit/README.md)), deployed on
+  Cloud Run at https://boston311-dashboard-7yaj6c3qlq-uc.a.run.app: Overview, Service Performance,
+  Neighborhood Map and Early Warning (the model's scores for open cases).
+- **[Looker Studio report](https://lookerstudio.google.com/reporting/8325f1aa-9555-4958-ba66-23081add30c7):**
+  Neighborhood Map and ACS Demographic Analysis, plus the service marts.
+
+Every dashboard model judges "overdue" as of the last load, so all pages agree. Metric definitions
+are in [`docs/dashboard/README.md`](docs/dashboard/README.md) and
+[`docs/dashboard/INTEGRATION.md`](docs/dashboard/INTEGRATION.md).
 
 ## Repository layout
 
@@ -105,6 +114,7 @@ dags/                  Airflow DAGs (the four pipelines above)
 include/weather.py     NOAA extract and checks, used by pipeline_weather
 include/dbt/           dbt project: models, seeds, tests, profiles.yml
 tests/                 Offline checks for the weather logic (DuckDB, no GCP needed)
+data-products/streamlit/   Streamlit dashboard app (Cloud Run)
 analysis/              Exploratory analysis scripts
 docs/                  Data notes, weather design, dashboard integration
 Dockerfile, requirements.txt, packages.txt, .astro/   Astronomer runtime image
@@ -132,7 +142,7 @@ dbt build --project-dir . --profiles-dir .
 
 | Member | Main areas |
 |---|---|
-| Adam | Service dashboard marts (Overview, Service Performance) |
+| Adam | Streamlit dashboard app and service marts |
 | Brian | ML model and MLOps tracking |
 | Nan | 311 ingestion starter DAG; GenAI enrichment |
 | Tianqi | Astro project layout and team pipeline |

@@ -1,13 +1,14 @@
 version: 2
 
-# Report-facing views for the Looker Studio dashboard. Same names and columns as the views first
-# deployed by hand on 2026-11-17 (docs/dashboard/integrate_dashboard_20261117.sql), now rebuilt by
-# `dbt build` in boston311_pipeline. They are views, so the report always reads the latest fct_cases.
-# Dashboard tests warn instead of fail, so a report-only issue never blocks the ML chain.
+# Report-facing views for the map and ACS pages. Same names and columns as the views first deployed
+# by hand on 2026-11-17 (docs/dashboard/integrate_dashboard_20261117.sql), now rebuilt by `dbt build`
+# in boston311_pipeline. The service marts they reconcile with are mart_service_snapshot and
+# mart_service_performance_weekly in marts/. Dashboard tests warn instead of fail, so a report-only
+# issue never blocks the ML chain.
 
 models:
   - name: v_dashboard_cases
-    description: "fct_cases (non-null service) plus Monday week_start and the shared overdue label dashboard_is_overdue."
+    description: "fct_cases (non-null service) plus Monday week_start and the shared overdue label dashboard_is_overdue, judged as of the last load."
     columns:
       - name: case_id
         tests:
@@ -20,17 +21,6 @@ models:
                 values: [0, 1]
                 quote: false
               config: {severity: warn, where: "dashboard_is_overdue is not null"}
-
-  - name: mart_service_performance_weekly
-    description: "Service Performance page: one row per service and week for cases opened since model_start_date."
-
-  - name: mart_service_snapshot
-    description: "Overview page: one row per service with the current backlog and the last 7 / 28 days of activity."
-    columns:
-      - name: service_name
-        tests:
-          - unique:
-              config: {severity: warn}
 
   - name: v_dashboard_geo_cases
     description: "Case-level geo/ACS attributes with the shared label, for the map and ACS pages."
@@ -54,18 +44,3 @@ seeds:
         tests:
           - unique
           - not_null
-
-exposures:
-  - name: boston311_dashboard
-    label: "Boston 311 overdue dashboard (Looker Studio)"
-    type: dashboard
-    maturity: medium
-    url: https://lookerstudio.google.com/reporting/8325f1aa-9555-4958-ba66-23081add30c7
-    description: "Overview, Service Performance, Neighborhood Map and ACS pages."
-    depends_on:
-      - ref('mart_service_snapshot')
-      - ref('mart_service_performance_weekly')
-      - ref('mart_dashboard_neighborhood_map')
-      - ref('mart_dashboard_tract_equity')
-    owner:
-      name: BA882 Team 4

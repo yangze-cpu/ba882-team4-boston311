@@ -17,11 +17,11 @@ the same report and get added to the `boston311_dashboard` exposure in
 
 ## The marts
 
-`mart_benchmark_weekly` is a table in the `boston311` dataset, rebuilt by `dbt_build` on every
-scheduled run. The two service marts are, for now, views deployed by hand for the Looker report
-(`INTEGRATION.md`, `integrate_dashboard_20261117.sql`). Their dbt models are in the repo but
-disabled, so a build doesn't replace those views; they judge "overdue" as of the last load, the
-views as of the current time, and the team still has to pick one.
+All three are tables in the `boston311` dataset, rebuilt by `dbt_build` on every scheduled run.
+The two service marts replace the views first deployed by hand for the Looker report
+(`INTEGRATION.md`, `integrate_dashboard_20261117.sql`), with the same names and columns. The team
+chose one clock for "overdue": every dashboard model judges it as of the last load (`data_as_of`),
+including the map and ACS models in `include/dbt/models/marts/dashboard/`.
 
 - **`mart_benchmark_weekly`** (already there): Pothole and Street Light Outage only. Weekly on-time
   rate under the 311 rule and the CityScore business-day rule, with the 80% goal.
