@@ -167,9 +167,14 @@ def boston311_pipeline():
 
     @task(outlets=[CASE_FEATURES])
     def dbt_build() -> None:
-        """Seeds, models and tests in dependency order; a failed test fails the task."""
+        """Seeds, models and tests in dependency order; a failed test fails the task.
+
+        The GenAI models (tag:genai) are left to genai_closure_quality, which first fills the Gemini
+        labels they read.
+        """
         subprocess.run(
-            ["dbt", "build", "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR],
+            ["dbt", "build", "--exclude", "tag:genai",
+             "--project-dir", DBT_DIR, "--profiles-dir", DBT_DIR],
             check=True,
         )
 

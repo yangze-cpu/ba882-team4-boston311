@@ -1,0 +1,29 @@
+version: 2
+
+# GenAI enrichment (theme 3). Built by the genai_closure_quality DAG after it labels new comments;
+# boston311_pipeline's dbt build excludes tag:genai.
+
+models:
+  - name: fct_closure_quality
+    description: "One row per closed model-service case with Gemini's closure category and one-sentence reason."
+    columns:
+      - name: case_id
+        tests:
+          - unique
+          - not_null
+      - name: closure_category
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['repaired', 'referred_to_other_party', 'no_issue_found', 'duplicate',
+                         'completed_no_detail', 'other', 'no_comment', 'not_labeled_yet']
+
+  - name: mart_closure_quality_weekly
+    description: "Closure Quality page: per service and close week, reported on-time rate vs verified repair rate."
+    columns:
+      - name: service_name
+        tests:
+          - not_null
+      - name: close_week_start
+        tests:
+          - not_null
