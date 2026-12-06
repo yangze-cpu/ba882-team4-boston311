@@ -105,10 +105,20 @@ Page tests run each page headless (Streamlit's `AppTest`) on small hand-made mar
 
 ## Deploy (Cloud Run)
 
-Same pattern as the class repo. One-time, create the service account the app runs as:
+**Status, 12/6:** deployed at https://boston311-dashboard-7yaj6c3qlq-uc.a.run.app, running as
+`sa-dashboard`. The image was checked on Cloud Run with all four pages loading live data. The
+service is still private and `sa-dashboard` has no BigQuery access yet: both wait on the project
+Owner running the two role grants and the public-access command below.
+
+Same pattern as the class repo. The app runs as its own service account, `sa-dashboard`, which can
+only read BigQuery.
+
+One-time setup. Creating the account needs Editor on the project; the two role grants need the
+project **Owner**:
 
 ```bash
-gcloud iam service-accounts create sa-dashboard --display-name="Dashboard (read-only)"
+gcloud iam service-accounts create sa-dashboard --display-name="Dashboard (read-only)" \
+  --project ba882-team4-boston311
 gcloud projects add-iam-policy-binding ba882-team4-boston311 \
   --member="serviceAccount:sa-dashboard@ba882-team4-boston311.iam.gserviceaccount.com" \
   --role="roles/bigquery.jobUser"
@@ -123,5 +133,12 @@ Then, from this folder:
 bash deploy.sh
 ```
 
-The script builds the image in Cloud Build and deploys it to Cloud Run with no key file. The
-service is public (`--allow-unauthenticated`), like the class example; the data is public 311 data.
+The script builds the image in Cloud Build and deploys it to Cloud Run with no key file. Its
+`--allow-unauthenticated` flag makes the service public, like the class example (the data is public
+311 data). Only an Owner or a Cloud Run Admin can set that. For anyone else the service is deployed
+but stays private, and an Owner opens it with:
+
+```bash
+gcloud run services add-iam-policy-binding boston311-dashboard --region us-central1 \
+  --project ba882-team4-boston311 --member="allUsers" --role="roles/run.invoker"
+```
