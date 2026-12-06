@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: dim_weather_daily
+    description: >
+      Daily weather at Boston Logan (GHCN USW00014739), one row per calendar date: observed values
+      (°F, inches, mph), daily flags, and trailing windows ending that day. Join to cases or dim_date on
+      weather_date. Don't use it for model features; use int_weather__as_of, which applies the lag.
+    columns:
+      - name: weather_date
+        tests:
+          - unique
+          - not_null
+      - name: is_observed
+        tests:
+          - not_null
+      - name: is_freeze_thaw
+        description: Low at or below 32°F and high above 32°F on the same day.
+      - name: is_wet
+        description: Measurable precipitation (0.01 in or more). Trace days are 0.00 with prcp_is_trace = true.
+      - name: is_wind_advisory_gust
+        description: Fastest 5-second gust of 46 mph or more (the NWS wind-advisory gust level).
+      - name: source_flag
+        description: 1 = NWS preliminary CF6 summary, W = ASOS summary from ISD (NOAA swaps these in about a year later).

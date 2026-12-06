@@ -228,3 +228,6 @@ include/dbt/.user.yml
 
 # Dashboard app: local sample data built from the public API
 data-products/streamlit/local_data/
+
+# local pulls from `python -m include.weather` and the DuckDB check
+sample_data/
