@@ -38,6 +38,7 @@ boston311_raw), DBT_DIR, DBT_BIN, DBT_TARGET (see docs/weather/README.md).
 import json
 import os
 import shlex
+import sys
 from datetime import date, datetime, timedelta, timezone
 
 import pendulum
@@ -45,7 +46,19 @@ from airflow.exceptions import AirflowSkipException
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import Param, dag, task
 
-from include.weather import RAW_COLUMNS, check_schema, check_volume, fetch, pull_window, to_raw_rows
+# The project root (with include/) next to this file locally; on Astronomer, where DAG deploys ship
+# dags/ as a separate bundle, the image's /usr/local/airflow. Put the one that exists on the path so
+# `include.weather` imports either way.
+_LOCAL_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT_ROOT = next(
+    (root for root in (_LOCAL_ROOT, os.environ.get("AIRFLOW_HOME", "/usr/local/airflow"))
+     if os.path.isdir(os.path.join(root, "include"))),
+    "/usr/local/airflow",
+)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from include.weather import RAW_COLUMNS, check_schema, check_volume, fetch, pull_window, to_raw_rows  # noqa: E402
 
 GCP_PROJECT = os.environ.get("GCP_PROJECT", "")
 GCS_BUCKET = os.environ.get("GCS_BUCKET", "")
@@ -58,7 +71,7 @@ TZ = "America/New_York"
 DBT_BIN = os.environ.get("DBT_BIN", "dbt")
 DBT_TARGET = os.environ.get("DBT_TARGET", "prod")  # the team profile's only target
 # The shared dbt project in include/dbt: /usr/local/airflow/include/dbt on Astronomer.
-DBT_DIR = os.environ.get("DBT_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "include", "dbt"))
+DBT_DIR = os.environ.get("DBT_DIR", os.path.join(PROJECT_ROOT, "include", "dbt"))
 DBT_ARGS = f"--project-dir {shlex.quote(DBT_DIR)} --profiles-dir {shlex.quote(DBT_DIR)} --target {DBT_TARGET}"
 
 
