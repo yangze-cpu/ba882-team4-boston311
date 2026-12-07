@@ -54,6 +54,24 @@ MODEL_VIEWS = {
     },
 }
 
+# The GenAI closure-quality tables (genai_closure_quality DAG -> dbt, in DATASET), typed the same
+# explicit way. They exist only in BigQuery: local mode returns them empty and the page says so.
+GENAI_VIEWS = {
+    "mart_closure_quality_weekly": {
+        "service_name": "text", "close_week_start": "date", "closed_cases": "int",
+        "closed_on_time": "int", "labeled_cases": "int", "repaired": "int",
+        "referred_to_other_party": "int", "no_issue_found": "int", "duplicate": "int",
+        "completed_no_detail": "int", "other": "int", "no_comment": "int", "not_labeled_yet": "int",
+        "repaired_on_time": "int",
+    },
+    "fct_closure_quality": {
+        "case_id": "text", "service_name": "text", "neighborhood": "text", "close_date": "timestamp",
+        "city_closure_reason": "text", "closure_comments": "text", "closure_category": "text",
+        "genai_reason": "text", "genai_model": "text", "closed_on_time": "bool",
+    },
+}
+TYPED_VIEWS = {**MODEL_VIEWS, **GENAI_VIEWS}
+
 # One fixed color per service, so a service keeps its color on every page and under every filter.
 # Validated light-mode pair (colorblind-safe); charts with a single series use PRIMARY.
 SERVICE_COLORS = {"Pothole": "#2a78d6", "Street Light Outage": "#eb6834"}
@@ -120,7 +138,7 @@ def _typed(df: pd.DataFrame, view: str) -> pd.DataFrame:
     nullable Int64, tz-aware timestamps, or plain Python objects. Missing columns are added empty,
     extra ones dropped, so the page always sees the same frame."""
     out = pd.DataFrame(index=df.index)
-    for col, kind in MODEL_VIEWS[view].items():
+    for col, kind in TYPED_VIEWS[view].items():
         values = df[col] if col in df.columns else pd.Series([None] * len(df), index=df.index,
                                                              dtype="object")
         if kind == "timestamp":
@@ -129,22 +147,26 @@ def _typed(df: pd.DataFrame, view: str) -> pd.DataFrame:
             out[col] = pd.to_datetime(values.astype("object")).astype("datetime64[ns]")
         elif kind in ("int", "float"):
             out[col] = pd.to_numeric(values.astype("object")).astype("float64")
+        elif kind == "bool":   # nullable BOOL -> plain bool, missing as False
+            out[col] = values.astype("object").where(values.notna(), False).astype(bool)
         else:
             out[col] = values.astype("object").where(values.notna(), None)
     return out.reset_index(drop=True)
 
 
 def empty_view(view: str) -> pd.DataFrame:
-    """A model view with no rows and the right columns and types."""
-    return _typed(pd.DataFrame(columns=list(MODEL_VIEWS[view])), view)
+    """A model or GenAI view with no rows and the right columns and types."""
+    return _typed(pd.DataFrame(columns=list(TYPED_VIEWS[view])), view)
 
 
 def _read(name: str) -> pd.DataFrame:
     """One mart or model view from the configured source, in plain types (uncached)."""
-    if name in MODEL_VIEWS:
-        if SOURCE == "local":   # no model scores outside BigQuery: an honest empty frame
+    if name in TYPED_VIEWS:
+        if SOURCE == "local":   # model scores and Gemini labels live only in BigQuery
             return empty_view(name)
-        sql = f"select * from `{PROJECT_ID}.{MLOPS_DATASET}.{name}`"
+        dataset = MLOPS_DATASET if name in MODEL_VIEWS else DATASET
+        cols = ", ".join(TYPED_VIEWS[name])
+        sql = f"select {cols} from `{PROJECT_ID}.{dataset}.{name}`"
         return _typed(_client().query(sql).to_dataframe(), name)
     if name not in MARTS:
         raise ValueError(f"unknown mart: {name}")
@@ -189,6 +211,16 @@ def model_health() -> pd.DataFrame:
 def live_eval() -> pd.DataFrame:
     """Scored cases whose outcome is now known (actual 1 = went overdue)."""
     return load("live_eval_cases")
+
+
+def closure_weekly() -> pd.DataFrame:
+    """Per service and close week: how closed cases were closed, by Gemini's reading of the comment."""
+    return load("mart_closure_quality_weekly")
+
+
+def closure_cases() -> pd.DataFrame:
+    """One row per closed model-service case with its comment, Gemini's category and reason."""
+    return load("fct_closure_quality")
 
 
 def now() -> pd.Timestamp:

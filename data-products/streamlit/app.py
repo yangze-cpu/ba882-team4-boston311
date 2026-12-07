@@ -24,6 +24,9 @@ pages = {
     "Predict": [
         st.Page("views/early_warning.py", title="Early Warning", icon=":material/notification_important:"),
     ],
+    "Verify": [
+        st.Page("views/closure_quality.py", title="Closure Quality", icon=":material/fact_check:"),
+    ],
 }
 page = st.navigation(pages)
 
@@ -31,7 +34,8 @@ with st.sidebar:
     st.markdown(
         "Tracks whether **Pothole** and **Street Light Outage** cases are closed on time, how big "
         "the overdue backlog is, and where it sits. A model scores each open case daily for its "
-        "chance of going overdue; **Early Warning** shows those scores."
+        "chance of going overdue; **Early Warning** shows those scores. **Closure Quality** "
+        "checks, with Gemini, whether a closed case was actually fixed."
     )
     try:
         as_of = data.as_of_label()

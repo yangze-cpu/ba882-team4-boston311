@@ -10,6 +10,7 @@ rule). The Early Warning page reads the model team's views in the `mlops` datase
 | Service Performance | `views/service_performance.py` | `mart_service_performance_weekly`, `mart_service_snapshot` |
 | Neighborhood Map | `views/neighborhood_map.py` | `mart_neighborhood_performance`, plus `assets/boston_neighborhoods.geojson` |
 | Early Warning | `views/early_warning.py` | `mlops.v_at_risk_cases`, `mlops.v_model_health`, `mlops.live_eval_cases` (model team's views) |
+| Closure Quality | `views/closure_quality.py` | `mart_closure_quality_weekly`, `fct_closure_quality` (Gemini labels from the `genai_closure_quality` DAG; BigQuery only, empty in local mode) |
 
 ## Run it
 
