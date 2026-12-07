@@ -40,6 +40,14 @@ FEATURES_SQL = """service_name, team_at_open, neighborhood, public_works_distric
        team_open_backlog"""
 
 
+def run_stamp(ds_nodash, dag_run) -> str:
+    """YYYYMMDD naming this run's dataset, model and run rows. Asset-triggered runs have no logical
+    date (ds_nodash is None in Airflow 3), so they use the day the run was queued (run_after)."""
+    if ds_nodash:
+        return ds_nodash
+    return pendulum.instance(dag_run.run_after).in_timezone("UTC").format("YYYYMMDD")
+
+
 def tbl(dataset: str, name: str) -> str:
     return f"`{GCP_PROJECT}.{dataset}.{name}`"
 
@@ -121,8 +129,9 @@ def ml_boston311_overdue():
              "owner": "Brian"})
 
     @task
-    def create_dataset(ds_nodash=None) -> str:
+    def create_dataset(ds_nodash=None, dag_run=None) -> str:
         """Snapshot metadata of the training data used by this run."""
+        ds_nodash = run_stamp(ds_nodash, dag_run)
         dataset_id = f"{MODEL_ID}_{ds_nodash}"
         run(f"DELETE FROM {tbl('mlops', 'dataset')} WHERE dataset_id = @id", {"id": dataset_id})
         run(f"""
@@ -136,9 +145,9 @@ def ml_boston311_overdue():
         return dataset_id
 
     @task
-    def train_model(ds_nodash=None) -> dict:
+    def train_model(ds_nodash=None, dag_run=None) -> dict:
         """Train on the train split, evaluate on validation, compare with the baseline."""
-        model_name = f"overdue_logreg_{ds_nodash}"
+        model_name = f"overdue_logreg_{run_stamp(ds_nodash, dag_run)}"
         model = tbl("mlops", model_name)
         src = tbl("boston311", "fct_case_features")
 
@@ -165,9 +174,9 @@ def ml_boston311_overdue():
         return {"model_name": model_name, "metrics": metrics}
 
     @task(outlets=[TRAINING_RUN])
-    def register_run(result: dict, dataset_id: str, ds_nodash=None, run_id=None) -> None:
+    def register_run(result: dict, dataset_id: str, ds_nodash=None, run_id=None, dag_run=None) -> None:
         """Log params, metrics, and the model artifact path."""
-        rid = f"run_{ds_nodash}"
+        rid = f"run_{run_stamp(ds_nodash, dag_run)}"
         status = "success" if result["metrics"]["beats_baseline"] else "no_improvement"
         params = {"model_type": "LOGISTIC_REG", "l2_reg": 1.0, "auto_class_weights": True,
                   "features": FEATURE_NAMES}
