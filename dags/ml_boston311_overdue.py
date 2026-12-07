@@ -4,11 +4,12 @@
 ml_boston311_overdue: ensure_tables -> register_model -> create_dataset -> train_model -> register_run
 ml_boston311_score  : score open, still-unlabeled cases into mlops.predictions
 
-Scheduling (data-aware, no clock times): boston311_pipeline (Tuesdays 20:00 UTC) updates the
-asset fct_case_features when its dbt_build succeeds -> ml_boston311_overdue retrains -> its
-register_run updates the asset training_run -> ml_boston311_score scores open cases.
-So the chain runs weekly, in order, inside the Tuesday 19:00-23:00 UTC wake window, and a slow
-or failed data load never lets the model train or score on stale features.
+Scheduling:
+  ml_boston311_overdue: weekly, Tuesdays 21:00 UTC, an hour after that day's 20:00 UTC data load.
+  ml_boston311_score  : data-aware, no clock time. It runs whenever boston311_pipeline's dbt_build
+                        updates fct_case_features (daily: fresh scores on fresh features) OR a
+                        training run is logged (training_run asset: Tuesdays, so the new model scores
+                        right away). A failed load never triggers scoring on stale features.
 
 Reads boston311.fct_case_features (label is_overdue, split train/validation/test).
 Logs every run to mlops.model / mlops.dataset / mlops.training_run.
@@ -81,7 +82,7 @@ def baseline_auc() -> float:
 
 
 @dag(
-    schedule=[CASE_FEATURES],   # runs when boston311_pipeline's dbt_build succeeds (weekly)
+    schedule="0 21 * * 2",   # weekly, Tuesdays 21:00 UTC, after that day's 20:00 UTC load
     start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
@@ -203,7 +204,7 @@ def ml_boston311_overdue():
 
 
 @dag(
-    schedule=[TRAINING_RUN],   # runs right after each training run is logged (weekly)
+    schedule=(CASE_FEATURES | TRAINING_RUN),   # each daily load, and each weekly retrain
     start_date=pendulum.datetime(2026, 11, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,

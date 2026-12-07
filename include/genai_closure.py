@@ -12,7 +12,7 @@ Same pattern as the course's GenAI notebook (11_Working_with_GenAI): a google-ge
 categories. The model sees a numbered batch of comments and returns one label per number.
 
 Only distinct comments are labeled, keyed by SHA-256 of the text (dbt joins on TO_HEX(SHA256(...))), and
-only ones not labeled before, so a weekly run sends just the new wording.
+only ones not labeled before, so a daily run sends just the new wording.
 
 Try it from Cloud Shell with your own login (no writes):
     pip install "google-genai>=1.66" google-cloud-bigquery

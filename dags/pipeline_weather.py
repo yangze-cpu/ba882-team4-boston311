@@ -26,10 +26,10 @@ pull every date twice and burn deployment hours. For history, trigger the DAG on
   back empty.
 - A 400/403 response skips the run, like the class DAGs.
 
-**Runs Tuesdays at 19:15 UTC, before boston311_pipeline.** The team Deployment is awake Tuesdays
-19:00-23:00 UTC, and boston311_pipeline's full `dbt build` at 20:00 UTC makes the case features, so
-weather loads first. The features need weather through open date - 4; on Tuesday afternoon NOAA has
-about through Friday, which covers every case opened through Monday with a day to spare.
+**Runs daily at 19:15 UTC, before boston311_pipeline.** boston311_pipeline's full `dbt build` at
+20:00 UTC makes the case features, so weather loads first. The features need weather through open
+date - 4; NOAA publishes about 3 days behind, so each evening's pull covers every case opened through
+the day before. Re-pulling 14 days each run picks up NOAA's revisions of recent days.
 
 Environment: GCP_PROJECT, GCS_BUCKET (same as boston311_pipeline); optional BQ_RAW_DATASET (default
 boston311_raw), DBT_DIR, DBT_BIN, DBT_TARGET (see docs/weather/README.md).
@@ -86,10 +86,9 @@ def raw_schema():
 
 
 @dag(
-    # Inside the Deployment's Tuesday 19:00-23:00 UTC wake window, 15 minutes after it wakes and ahead of
-    # boston311_pipeline at 20:00. A UTC start_date keeps the cron in UTC, like the wake window, so the
-    # 11/1 DST change moves neither.
-    schedule="15 19 * * 2",   # Tuesdays 19:15 UTC
+    # Daily, 45 minutes ahead of boston311_pipeline at 20:00. A UTC start_date keeps the cron in UTC,
+    # so the 11/1 DST change moves neither.
+    schedule="15 19 * * *",   # daily 19:15 UTC
     start_date=pendulum.datetime(2026, 10, 20, tz="UTC"),
     catchup=False,
     max_active_runs=1,
