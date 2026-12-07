@@ -1,14 +1,14 @@
 """
-## Boston 311: weekly pipeline
+## Boston 311: daily pipeline
 
     extract_311   : full pull of ALL NEW SYSTEM cases from the CKAN SQL API -> GCS (NDJSON)
     load_raw_311  : GCS -> BigQuery boston311_raw.raw_311 (overwrite; GCS keeps every day's file)
     dbt_build     : seeds -> stg_311__cases -> fct_cases (merge) -> dim_date / fct_case_features
                     / mart_benchmark_weekly -> tests
 
-Schedule: Tuesdays 20:00 UTC, inside the Deployment's 19:00-23:00 UTC wake window and after
-pipeline_weather (19:15). A successful dbt_build updates the asset `boston311.fct_case_features`,
-which triggers ml_boston311_overdue (train), which then triggers ml_boston311_score.
+Schedule: daily 20:00 UTC, after pipeline_weather (19:15). A successful dbt_build updates the
+asset `boston311.fct_case_features`, which triggers ml_boston311_score (fresh scores every day) and
+genai_closure_quality. ml_boston311_overdue retrains weekly (Tuesdays 21:00 UTC), after that day's load.
 
 No service filter here: every service is ingested and kept. Which services the
 model uses is set in dbt (var `model_services` in include/dbt/dbt_project.yml).
@@ -105,9 +105,9 @@ def warehouse_row_count() -> int:
 
 
 @dag(
-    # The team Deployment hibernates except Tuesdays 19:00-23:00 UTC (the instructor's
-    # wake schedule), so the weekly run sits inside that window. Course minimum = weekly.
-    schedule="0 20 * * 2",   # Tuesdays 20:00 UTC
+    # Daily, like the team ran it through Phase 2 (course minimum = weekly). Each run is a full
+    # pull, so a skipped day loses nothing.
+    schedule="0 20 * * *",   # daily 20:00 UTC
     start_date=pendulum.datetime(2026, 10, 1, tz="UTC"),
     catchup=False,           # each run is a full pull, so past dates add nothing
     max_active_runs=1,

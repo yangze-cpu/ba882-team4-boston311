@@ -7,7 +7,7 @@
     dbt_build_genai     : fct_closure_quality -> mart_closure_quality_weekly, plus their tests
 
 Data-aware schedule: runs when boston311_pipeline's dbt_build updates the fct_case_features asset, so
-weekly on Tuesday, right after the new 311 data lands, alongside ml_boston311_overdue.
+daily, right after the new 311 data lands, alongside ml_boston311_score.
 
 Each run sends only wording Gemini hasn't seen (keyed by SHA-256 of the comment): the first run labels
 the backlog, later runs a handful. The prompt, categories and model live in include/genai_closure.py.
@@ -45,7 +45,7 @@ DBT_ARGS = f"--project-dir {shlex.quote(DBT_DIR)} --profiles-dir {shlex.quote(DB
 
 
 @dag(
-    schedule=[CASE_FEATURES],   # after boston311_pipeline's dbt_build (weekly, Tuesday)
+    schedule=[CASE_FEATURES],   # after boston311_pipeline's dbt_build (daily)
     start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
     catchup=False,
     max_active_runs=1,
