@@ -175,7 +175,51 @@ def _live_eval() -> pd.DataFrame:
     })
 
 
+# --- GenAI closure quality (Closure Quality page) -----------------------------------------------
+# Two closed weeks per service plus a partial latest week. Pothole totals: 100 closed, 60 with a
+# comment: 12 repaired (8 on time), 33 handed off, 8 no issue, 3 duplicate, 2 no detail, 2 other;
+# 40 reported on time. Streetlight totals: 90 closed, 60 with a comment: 36 repaired (21 on time),
+# 3 handed off, 9 no issue, 6 duplicate, 4 no detail, 2 other; 60 reported on time.
+def _closure_weekly() -> pd.DataFrame:
+    cols = ["closed_cases", "closed_on_time", "labeled_cases", "repaired", "referred_to_other_party",
+            "no_issue_found", "duplicate", "completed_no_detail", "other", "no_comment",
+            "not_labeled_yet", "repaired_on_time"]
+    rows = [
+        ("Pothole", "2026-11-02", [45, 18, 28, 6, 15, 4, 1, 1, 1, 17, 0, 4]),
+        ("Pothole", "2026-11-09", [50, 20, 30, 6, 16, 4, 2, 1, 1, 20, 0, 4]),
+        ("Pothole", "2026-11-16", [5, 2, 2, 0, 2, 0, 0, 0, 0, 3, 0, 0]),       # partial week
+        ("Street Light Outage", "2026-11-02", [45, 30, 30, 18, 2, 4, 3, 2, 1, 15, 0, 11]),
+        ("Street Light Outage", "2026-11-09", [40, 27, 27, 16, 1, 5, 2, 2, 1, 13, 0, 9]),
+        ("Street Light Outage", "2026-11-16", [5, 3, 3, 2, 0, 0, 1, 0, 0, 2, 0, 1]),  # partial
+    ]
+    return pd.DataFrame([{"service_name": s, "close_week_start": pd.Timestamp(w), **dict(zip(cols, v))}
+                         for s, w, v in rows])
+
+
+def _closure_cases() -> pd.DataFrame:
+    rows = [
+        ("C1", "Pothole", "Dorchester", "2026-11-12 15:00", "Resolved", "Pothole has been filled.",
+         "repaired", "The crew filled the pothole.", True),
+        ("C2", "Pothole", "Roxbury", "2026-11-13 15:00", "Resolved",
+         "Violation issued. - We have notified BWSC, and they are scheduling repairs.",
+         "referred_to_other_party", "BWSC was notified to schedule repairs.", True),
+        ("C3", "Pothole", "Back Bay", "2026-11-10 15:00", "Noted", "Unable to Locate",
+         "no_issue_found", "The crew could not locate it.", False),
+        ("C4", "Street Light Outage", "Dorchester", "2026-11-11 15:00", "Resolved",
+         "installed new 40watt fixture and photo cell light is on", "repaired",
+         "A new fixture was installed.", True),
+        ("C5", "Pothole", "Fenway", "2026-11-14 15:00", "Resolved", None, "no_comment", None, True),
+    ]
+    frame = pd.DataFrame(rows, columns=["case_id", "service_name", "neighborhood", "close_date",
+                                        "city_closure_reason", "closure_comments", "closure_category",
+                                        "genai_reason", "closed_on_time"])
+    frame["close_date"] = pd.to_datetime(frame["close_date"], utc=True)
+    return frame.assign(genai_model="gemini-3.7-flash")
+
+
 FRAMES = {
+    "mart_closure_quality_weekly": _closure_weekly,
+    "fct_closure_quality": _closure_cases,
     "mart_service_snapshot": _snapshot,
     "mart_service_performance_weekly": _weekly,
     "mart_benchmark_weekly": _benchmark,
@@ -189,7 +233,7 @@ FRAMES = {
 def fake_load(name: str) -> pd.DataFrame:
     """A fixture frame through the same cleaning the app applies (explicit types for model views)."""
     frame = FRAMES[name]()
-    return data._typed(frame, name) if name in data.MODEL_VIEWS else data._tidy(frame)
+    return data._typed(frame, name) if name in data.TYPED_VIEWS else data._tidy(frame)
 
 
 @pytest.fixture(autouse=True)
