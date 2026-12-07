@@ -9,6 +9,7 @@ rule). The Early Warning page reads the model team's views in the `mlops` datase
 | Overview | `views/overview.py` | `mart_service_snapshot`, `mart_benchmark_weekly` |
 | Service Performance | `views/service_performance.py` | `mart_service_performance_weekly`, `mart_service_snapshot` |
 | Neighborhood Map | `views/neighborhood_map.py` | `mart_neighborhood_performance`, plus `assets/boston_neighborhoods.geojson` |
+| Equity | `views/equity.py` (shaping in `acs.py`) | `mart_dashboard_tract_equity` (census tract ACS view; BigQuery only, empty in local mode) |
 | Early Warning | `views/early_warning.py` | `mlops.v_at_risk_cases`, `mlops.v_model_health`, `mlops.live_eval_cases` (model team's views) |
 | Closure Quality | `views/closure_quality.py` | `mart_closure_quality_weekly`, `fct_closure_quality` (Gemini labels from the `genai_closure_quality` DAG; BigQuery only, empty in local mode) |
 
@@ -47,6 +48,9 @@ The two service marts are dbt tables, rebuilt by every scheduled run.
   `data.at_risk()`, `data.model_health()` and `data.live_eval()` (dataset from `MLOPS_DATASET`,
   default `mlops`; every column typed explicitly in `data.MODEL_VIEWS`); results are cached for an hour. It also holds the chart
   colors (one fixed color per service) and the number formatters.
+- **`acs.py`** groups census tracts into poverty and income quartiles (each tract once, like SQL
+  `NTILE(4)`) and pools their cases, with 95% intervals, for the Equity page. Pure pandas, so
+  `tests/test_equity.py` checks the numbers directly.
 - **`queries/*.sql`** are generated from the dbt models by `dev/build_local_data.py`. Don't edit
   them; `tests/test_queries.py` fails if they drift from the models.
 - **`local_data/`** is git-ignored. The numbers there come from the same SQL translated to DuckDB

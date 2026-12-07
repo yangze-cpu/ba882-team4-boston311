@@ -70,7 +70,19 @@ GENAI_VIEWS = {
         "genai_reason": "text", "genai_model": "text", "closed_on_time": "bool",
     },
 }
-TYPED_VIEWS = {**MODEL_VIEWS, **GENAI_VIEWS}
+# The census tract (ACS) view behind the Equity page (dbt mart_dashboard_tract_equity, in DATASET):
+# one row per tract, service and week, with the tract's ACS estimates. Its geo sources exist only
+# in BigQuery: local mode returns it empty and the page says so.
+ACS_VIEWS = {
+    "mart_dashboard_tract_equity": {
+        "tract_geoid": "text", "service_name": "text", "week_start": "date", "cases_opened": "int",
+        "eligible_cases": "int", "overdue_cases": "int", "overdue_rate": "float",
+        "tract_median_household_income": "float", "tract_income_censored": "bool",
+        "tract_poverty_rate": "float", "tract_poverty_rate_moe90_approx": "float",
+        "small_sample_flag": "bool",
+    },
+}
+TYPED_VIEWS = {**MODEL_VIEWS, **GENAI_VIEWS, **ACS_VIEWS}
 
 # One fixed color per service, so a service keeps its color on every page and under every filter.
 # Validated light-mode pair (colorblind-safe); charts with a single series use PRIMARY.
@@ -162,7 +174,7 @@ def empty_view(view: str) -> pd.DataFrame:
 def _read(name: str) -> pd.DataFrame:
     """One mart or model view from the configured source, in plain types (uncached)."""
     if name in TYPED_VIEWS:
-        if SOURCE == "local":   # model scores and Gemini labels live only in BigQuery
+        if SOURCE == "local":   # model scores, Gemini labels and tract data live only in BigQuery
             return empty_view(name)
         dataset = MLOPS_DATASET if name in MODEL_VIEWS else DATASET
         cols = ", ".join(TYPED_VIEWS[name])
@@ -221,6 +233,11 @@ def closure_weekly() -> pd.DataFrame:
 def closure_cases() -> pd.DataFrame:
     """One row per closed model-service case with its comment, Gemini's category and reason."""
     return load("fct_closure_quality")
+
+
+def tract_equity() -> pd.DataFrame:
+    """One row per census tract, service and week opened: counts plus the tract's ACS estimates."""
+    return load("mart_dashboard_tract_equity")
 
 
 def now() -> pd.Timestamp:
