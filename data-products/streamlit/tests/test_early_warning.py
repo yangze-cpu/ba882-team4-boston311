@@ -73,6 +73,13 @@ def with_scores(monkeypatch, change) -> None:
                         if name == "v_at_risk_cases" else fake(name))
 
 
+def with_closed(monkeypatch, case_ids: list[str]) -> None:
+    """Mark these scored cases as closed since they were scored."""
+    fake = data.load
+    closed = data._typed(pd.DataFrame({"case_id": case_ids}), "closed_scored_cases")
+    monkeypatch.setattr(data, "load", lambda name: closed if name == "closed_scored_cases" else fake(name))
+
+
 # --- headline -----------------------------------------------------------------------------------
 def test_header_and_headline_numbers():
     at = run_page()
@@ -87,6 +94,21 @@ def test_header_and_headline_numbers():
     assert shown["Flagged, due in 3 days"].value == "3"
     assert shown["Flagged, due in 3 days"].delta == "incl. 1 already past target"
     assert "6 of 10 open cases are flagged as likely to go overdue" in titles(at)
+
+
+def test_scored_cases_that_have_closed_are_left_out(monkeypatch):
+    # the model team's view keeps a case until its target passes, even after it closes early;
+    # a closed case can't go overdue, so it must not be counted or queued as an open case
+    with_closed(monkeypatch, ["SL-101", "SL-109"])                 # one flagged (0.88), one not (0.31)
+    at = run_page()
+    shown = metrics(at)
+    assert shown["Open cases scored"].value == "8"
+    assert shown["Flagged (50%+)"].value == "5"
+    assert "5 of 8 open cases are flagged as likely to go overdue" in titles(at)
+    assert not [t for t in all_text(at) if "SL-101" in t]
+    queue = at.dataframe[0].value
+    assert "SL-101" not in set(queue.astype(str).values.ravel())
+    assert "left out" in shown["Open cases scored"].help
 
 
 def test_queue_lists_flagged_cases_most_at_risk_first():

@@ -82,7 +82,19 @@ ACS_VIEWS = {
         "small_sample_flag": "bool",
     },
 }
-TYPED_VIEWS = {**MODEL_VIEWS, **GENAI_VIEWS, **ACS_VIEWS}
+# Scored cases that have already closed. The model team's v_at_risk_cases keeps every case whose
+# target date hasn't passed, open or not: a case that closed early has no label yet, so it stays
+# in. It can no longer go overdue, so the app leaves it out of the queue (see at_risk). This one
+# has its own SQL because it joins the cases (DATASET) to the scores (MLOPS_DATASET).
+CASE_VIEWS = {"closed_scored_cases": {"case_id": "text"}}
+VIEW_SQL = {
+    "closed_scored_cases":
+        "select cast(c.case_id as string) as case_id "
+        "from `{project}.{dataset}.v_dashboard_cases` c "
+        "join `{project}.{mlops}.v_at_risk_cases` a using (case_id) "
+        "where c.case_status = 'Closed'",
+}
+TYPED_VIEWS = {**MODEL_VIEWS, **GENAI_VIEWS, **ACS_VIEWS, **CASE_VIEWS}
 
 # One fixed color per service, so a service keeps its color on every page and under every filter.
 # Validated light-mode pair (colorblind-safe); charts with a single series use PRIMARY.
@@ -176,9 +188,12 @@ def _read(name: str) -> pd.DataFrame:
     if name in TYPED_VIEWS:
         if SOURCE == "local":   # model scores, Gemini labels and tract data live only in BigQuery
             return empty_view(name)
-        dataset = MLOPS_DATASET if name in MODEL_VIEWS else DATASET
-        cols = ", ".join(TYPED_VIEWS[name])
-        sql = f"select {cols} from `{PROJECT_ID}.{dataset}.{name}`"
+        if name in VIEW_SQL:
+            sql = VIEW_SQL[name].format(project=PROJECT_ID, dataset=DATASET, mlops=MLOPS_DATASET)
+        else:
+            dataset = MLOPS_DATASET if name in MODEL_VIEWS else DATASET
+            cols = ", ".join(TYPED_VIEWS[name])
+            sql = f"select {cols} from `{PROJECT_ID}.{dataset}.{name}`"
         return _typed(_client().query(sql).to_dataframe(), name)
     if name not in MARTS:
         raise ValueError(f"unknown mart: {name}")
@@ -211,8 +226,13 @@ def neighborhoods() -> pd.DataFrame:
 
 
 def at_risk() -> pd.DataFrame:
-    """One row per open case whose outcome isn't known yet, with its latest model score."""
-    return load("v_at_risk_cases")
+    """One row per open case whose outcome isn't known yet, with its latest model score. Scored
+    cases that have since closed are dropped: they closed before their target date, so they can
+    no longer go overdue. (risk_pct_rank is the view's own, ranked before that drop; no page
+    uses it.)"""
+    scores = load("v_at_risk_cases")
+    closed = set(load("closed_scored_cases")["case_id"].astype(str))
+    return scores[~scores["case_id"].astype(str).isin(closed)].reset_index(drop=True)
 
 
 def model_health() -> pd.DataFrame:

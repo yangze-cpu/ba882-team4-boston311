@@ -265,7 +265,8 @@ with ui.card(f"{top['flagged']} of {top['scored']} open cases are flagged as lik
                note=" · ".join(f"{ui.SHORT_NAMES.get(s, s)} {data.num(n)}"
                                for s, n in sorted(top["by_service"].items(),
                                                   key=lambda kv: services.index(kv[0]))) or None,
-               help="Open cases whose outcome isn't known yet, each with its latest daily score.")
+               help="Open cases whose outcome isn't known yet, each with its latest daily score. "
+                    "Scored cases that have since closed are left out.")
         ui.kpi(f"Flagged ({CUT:.0%}+)", data.num(top["flagged"]),
                note=f"{data.pct(top['flagged'] / top['scored'], 0)} of scored" if top["scored"] else None,
                help=f"Open cases the model scores at {CUT:.0%} or above.")
@@ -422,5 +423,6 @@ ui.show_data([
 ui.footnote(
     f"Scores, training runs and the live check come from the model team's views in BigQuery "
     f"({data.MLOPS_DATASET}.v_at_risk_cases, v_model_health, live_eval_cases). This page only reads "
-    "them; nothing here is estimated by the dashboard."
+    "them, leaving out scored cases that have since closed; nothing here is estimated by the "
+    "dashboard."
 )

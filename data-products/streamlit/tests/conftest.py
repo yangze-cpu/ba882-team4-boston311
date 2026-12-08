@@ -260,6 +260,11 @@ def _tract_equity() -> pd.DataFrame:
     return frame
 
 
+def _closed_scored() -> pd.DataFrame:
+    """Scored cases that have since closed: none by default."""
+    return pd.DataFrame({"case_id": pd.Series([], dtype="object")})
+
+
 FRAMES = {
     "mart_dashboard_tract_equity": _tract_equity,
     "mart_closure_quality_weekly": _closure_weekly,
@@ -269,6 +274,7 @@ FRAMES = {
     "mart_benchmark_weekly": _benchmark,
     "mart_neighborhood_performance": _neighborhoods,
     "v_at_risk_cases": _at_risk,
+    "closed_scored_cases": _closed_scored,
     "v_model_health": _model_health,
     "live_eval_cases": _live_eval,
 }
