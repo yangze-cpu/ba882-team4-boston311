@@ -79,4 +79,5 @@ Labeled cases on 10/20/2026:
 What we take from it for Phase 2:
 - Judge weather by an ablation (the model with vs. without `wx_*`) on the starter's time split, per service with bootstrap CIs. With ~235–430 cases per service in validation and test, a 2–5 point effect will be hard to separate from noise. Report that honestly rather than overselling.
 - For now, train on the rain, wind and thunder features. Re-check the winter features once winter cases are labeled.
+- Done on 12/8/2026: the ablation found no clear gain on validation and a small gain on the later test period. See [weather/README.md](weather/README.md#ablation-the-model-with-and-without-weather-1282026).
 - Weather probably acts through **volume**: storms bring bursts of cases, bursts create backlog, and backlog makes cases overdue. The starter's `team_open_backlog` feature already captures that path, so weather may add little on top of it.

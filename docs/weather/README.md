@@ -17,6 +17,7 @@ and the models in the shared dbt project at `include/dbt/` (profile `boston311`,
 What the data says so far (details in [data-notes.md](../data-notes.md)):
 - **No winter in the model window.** The model trains on cases opened from 5/1/2026 (`model_start_date`). Since then every case's lagged window has zero freeze-thaw, snow and icing, so this semester only rain, wind and thunder can be learned.
 - **Weak effects.** Within a month, rain and wind move the overdue rate by about ±2.5 points, and thunder by +4 to +5 points on small samples. Weather goes into Phase 2 as a feature group to test with an ablation, not as an assumed win.
+- **Ablation (12/8/2026): no clear gain yet.** With weather the model's AUC moves by +0.004 on validation (within noise) and by +0.015 on the later test period. Weather stays out of the production model for now. See [Ablation](#ablation-the-model-with-and-without-weather-1282026).
 
 ## Architecture
 
@@ -179,6 +180,64 @@ The weather piece was first built on its own (10/20) against Nan's starter layou
 - GCS files moved to `raw/weather/dt=RUN_DATE/`, next to the 311 pull's `raw/311/dt=RUN_DATE/`.
 - The DuckDB check builds only the weather models.
 - `.dockerignore` keeps `sample_data/` and any `*-key.json` (for example `infra/setup_gcp.sh`'s `airflow-sa-key.json`) out of the deployed image.
+
+## Ablation: the model with and without weather (12/8/2026)
+
+Phase 1 said we would test whether weather helps the overdue model. `analysis/weather_ablation/` runs that test offline. It reads BigQuery with SELECT only and changes nothing in the warehouse or the pipeline.
+
+**Setup**
+
+- The warehouse has weather for recent cases only (no backfill yet), so `01_build_dataset.py` rebuilds the `wx_*` features for every case from our own dbt SQL, run in DuckDB on 550 days of NOAA data, and joins them to `fct_case_features`. The daily values match `dim_weather_daily` on all 16 days it holds, and the lagged features match the warehouse on every row whose window is whole there.
+- `02_ablation.py` trains a logistic regression in scikit-learn (L2, class-weighted) on the nine production features with the same label and time split, once without and once with the weather features. It is a stand-in for the BigQuery ML model, not the model itself. It reproduces it closely: validation AUC 0.659 against 0.655 in `mlops.training_run`, and 0.607 for the service-only baseline in both.
+- The rule was written before the run: weather helps only if AUC(with) minus AUC(without) is above 0 on validation with a 95% interval that excludes 0, and has the same sign on test. Intervals resample whole open dates 2,000 times, because every case opened on the same day has the same weather.
+- 7 of the 11 weather measures vary in the training window (5/1 to 8/31/2026). Snow over 7 and 30 days, freeze-thaw over 14 days and icing are always zero there, so they are dropped.
+
+**Result: no clear gain by that rule**
+
+| Cases | n | Open dates | AUC without | AUC with | Difference | 95% interval |
+|---|---|---|---|---|---|---|
+| Validation (9/1 to 9/20), all | 591 | 21 | 0.659 | 0.662 | +0.004 | -0.006 to +0.013 |
+| Validation, Pothole | 356 | 20 | 0.652 | 0.663 | +0.011 | -0.007 to +0.026 |
+| Validation, Street Light Outage | 235 | 21 | 0.583 | 0.573 | -0.010 | -0.019 to +0.000 |
+| Test (9/21 to 12/6), all | 2,167 | 77 | 0.583 | 0.597 | +0.015 | +0.004 to +0.025 |
+| Test, Pothole | 932 | 77 | 0.573 | 0.576 | +0.003 | -0.018 to +0.024 |
+| Test, Street Light Outage | 1,235 | 64 | 0.574 | 0.597 | +0.024 | +0.010 to +0.037 |
+
+The result does not depend on the regularization strength: across C = 0.01, 0.1, 1 and 10 the difference is +0.002 to +0.004 on validation and +0.013 to +0.015 on test.
+
+**A closer look, run after seeing the result (`03_posthoc.py`), so a hint and not a test**
+
+| Added to the nine features | Validation | Test |
+|---|---|---|
+| Rain, wind and thunder only | -0.004 (-0.012 to +0.003) | +0.004 (-0.006 to +0.016) |
+| Temperature only (coldest night in 7 days, freeze-thaw days in 30) | +0.005 (-0.003 to +0.013) | +0.012 (+0.003 to +0.021) |
+| A calendar trend (days since 5/1) instead of weather | +0.009 (-0.001 to +0.020) | -0.005 (-0.015 to +0.005) |
+| All weather on top of that trend | -0.002 (-0.007 to +0.003) | +0.012 (+0.003 to +0.021) |
+
+- The small test gain comes from the temperature measures and shows up for street lights. Rain, wind and thunder add nothing.
+- A straight calendar trend does not reproduce it. Temperature could still stand in for something seasonal that is not weather, such as longer nights.
+- 84 of the 2,167 test cases have a coldest night below anything in the training window (31°F against 33°F), so the model is extrapolating there.
+
+**What we do with it**
+
+Weather stays out of the production model for now. Re-run this after the backfill (`{"start_date": "2025-06-01"}`) and again once winter cases are labeled, since snow, icing and recent freeze-thaw cannot be learned from a window that starts in May.
+
+**Side finding for the backfill**
+
+`dim_weather_daily` starts on 11/17/2026, so every `wx_*` row in the warehouse has `wx_is_window_complete = false`, and windows that reach back before 11/17 are cut short. Compared with a full-history build, 7-day rain and wet days differ on 76 rows, the 7-day coldest night on 132 and the 3-day gust on 17. The model does not use these columns, so nothing downstream is affected. The backfill fixes it.
+
+**Run it**
+
+```bash
+pip install requests duckdb sqlglot pyyaml pandas scikit-learn google-cloud-bigquery db-dtypes
+python -m include.weather --start 2025-06-01 --out sample_data
+python tests/run_dbt_locally.py --data sample_data --save sample_data/warehouse.duckdb
+python analysis/weather_ablation/01_build_dataset.py sample_data/warehouse.duckdb sample_data/cases_with_weather.csv
+python analysis/weather_ablation/02_ablation.py sample_data/cases_with_weather.csv
+python analysis/weather_ablation/03_posthoc.py sample_data/cases_with_weather.csv
+```
+
+`results.json` and `results_posthoc.json` hold the 12/8/2026 run. The numbers move a little as more cases reach their target date.
 
 ## For the Phase 1 deck (weather slide)
 
