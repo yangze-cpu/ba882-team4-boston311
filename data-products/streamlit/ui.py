@@ -343,5 +343,5 @@ def share_column(label: str | None = None) -> st.column_config.ProgressColumn:
 
 
 def trend_column(label: str | None = None) -> st.column_config.LineChartColumn:
-    """A 0-1 sparkline in a table cell (pass a list of rates per row)."""
-    return st.column_config.LineChartColumn(label, y_min=0, y_max=1)
+    """A 0-100 sparkline in a table cell (pass a list of percentages per row)."""
+    return st.column_config.LineChartColumn(label, y_min=0, y_max=100)

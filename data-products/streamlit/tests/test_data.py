@@ -17,6 +17,17 @@ def test_as_of_caption_is_boston_time():
     assert data.as_of_caption().startswith("Data as of Nov 3, 2026, 3:00 PM ET")
 
 
+def test_last_28_days_window_is_dated_in_boston_time():
+    # loaded Nov 3, 3:00 PM ET; the snapshot mart counts back exactly 28 days from the load
+    assert data.last_days_start(28) == "Oct 6"
+    assert data.due_note(290) == "of 290 cases due · opened since Oct 6"
+    assert data.due_note(float("nan")) is None
+
+
+def test_pct_points_turns_rates_into_percentages():
+    assert data.pct_points([0.2597, 1, 0]) == [26.0, 100.0, 0.0]
+
+
 def test_formatters_handle_missing_values():
     assert data.pct(0.3406) == "34.1%"
     assert data.pct(float("nan")) == "n/a"

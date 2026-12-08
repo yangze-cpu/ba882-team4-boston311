@@ -261,6 +261,31 @@ def as_of_label() -> str | None:
     return f"{local:%b} {local.day}, {local:%Y}, {local:%I:%M %p} ET".replace(", 0", ", ")
 
 
+def last_days_start(days: int = 28) -> str | None:
+    """'Nov 9': the first day of the snapshot's "last N days" window, which the mart counts back
+    from the load time; None when the load time is unknown."""
+    as_of = snapshot()["data_as_of"].max()
+    if pd.isna(as_of):
+        return None
+    start = (as_of - pd.Timedelta(days=days)).tz_convert(TZ)
+    return f"{start:%b} {start.day}"
+
+
+def due_note(due) -> str | None:
+    """'of 290 cases due · opened since Nov 9', the note under an "On time, last 28 days" tile.
+    The dates are there because the weekly charts next to it cover a different window."""
+    if pd.isna(due):
+        return None
+    start = last_days_start(28)
+    return f"of {num(due)} cases due" + (f" · opened since {start}" if start else "")
+
+
+def pct_points(rates) -> list[float]:
+    """0-1 rates as percentages (0.2597 -> 26.0), for sparklines: their hover shows the raw
+    number, and '26' reads as a percent where '0.2597' does not."""
+    return [round(float(r) * 100, 1) for r in rates]
+
+
 def source_label() -> str:
     """Where the numbers come from, for the page header chips."""
     return "Local sample from the public 311 API" if SOURCE == "local" else "BigQuery dbt marts"

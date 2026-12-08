@@ -180,11 +180,12 @@ with ui.flow("services"):
         with ui.service_card(service, "311 target-date rule · scored daily by the model"):
             ui.kpi(
                 "On time, last 28 days", data.pct(rate),
-                note=f"of {data.num(eligible)} cases due" if pd.notna(eligible) else None,
-                trend=list(trend["on_time_rate"]) if len(trend) > 1 else None,
-                help=(f"Share closed by their target close date, of the cases opened in the last 28 "
-                      f"days whose target has passed. The line is the same rate by week opened, since "
-                      f"{data.MODEL_START} (full weeks with {MIN_ELIGIBLE}+ cases due)."),
+                note=data.due_note(eligible),
+                trend=data.pct_points(trend["on_time_rate"]) if len(trend) > 1 else None,
+                help=(f"Share closed by their target close date, of the cases opened in the 28 days "
+                      f"before the data was loaded whose target has passed. The line is the same "
+                      f"rate in percent, by week opened, since {data.MODEL_START} (full weeks with "
+                      f"{MIN_ELIGIBLE}+ cases due)."),
             )
             left, right = st.columns(2)
             with left:
@@ -210,7 +211,10 @@ if rates.empty:
 else:
     with ui.card(goal_title(rates, goal),
                  f"{ui.RULE_CITYSCORE}. Weekly by week opened, since {data.MODEL_START}; weeks "
-                 f"with fewer than {MIN_ELIGIBLE} eligible cases are left off.", key="goal"):
+                 f"with fewer than {MIN_ELIGIBLE} eligible cases are left off. This is the more "
+                 f"lenient of the two rules (a case has until the end of the business day), so "
+                 f"these rates run higher than the target-date rates in the cards above, mainly "
+                 f"for potholes.", key="goal"):
         ui.chart(line_chart(rates, goal), id="goal", height=300,
                  alt_text="Weekly CityScore on-time rate for potholes and streetlight outages "
                           f"against the {goal:.0%} goal")
@@ -250,7 +254,8 @@ ui.show_data([
         "On time, last 28 days": pd.Series([r.get("on_time_rate_last_28d") for r in model_rows],
                                            dtype="float64") * 100,
         "Cases due, last 28 days": [r.get("eligible_last_28d") for r in model_rows],
-        "Weekly on-time rate": [list(trends[s]["on_time_rate"]) for s in data.MODEL_SERVICES],
+        "Weekly on-time rate": [data.pct_points(trends[s]["on_time_rate"])
+                                for s in data.MODEL_SERVICES],
         "Open past target": [r.get("open_past_target_now") for r in model_rows],
         "Open now": [r.get("open_now") for r in model_rows],
         "Opened, last 7 days": [r.get("opened_last_7d") for r in model_rows],

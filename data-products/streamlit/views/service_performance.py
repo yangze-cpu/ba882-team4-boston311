@@ -86,14 +86,27 @@ def _direction(now: float, before: float, fmt: str) -> str:
     return "up from" if now > before else "down from"
 
 
+def _span(rows: pd.DataFrame) -> str:
+    """' (Nov 2 to Nov 29)', the dates a title's weeks cover (weeks run Monday to Sunday). The
+    snapshot tile above the chart covers a different window, so both carry their dates. When a
+    thin week was skipped the weeks aren't back to back, and only the end date is given."""
+    first, last = rows["week_start"].min(), rows["week_start"].max()
+    end = last + pd.Timedelta(days=6)
+    if (last - first).days != 7 * (len(rows) - 1):
+        return f" (to {end:%b} {end.day})"
+    return f" ({first:%b} {first.day} to {end:%b} {end.day})"
+
+
 def rate_title(weeks: pd.DataFrame, service: str) -> str:
-    """'Potholes: 31% on time in the latest 4 full weeks, down from 33% in the 4 before'."""
+    """'Potholes: 31% on time in the latest 4 full weeks (Nov 2 to Nov 29), down from 33% in the
+    4 before'."""
     trusted = full_weeks(weeks, service).dropna(subset=["on_time_rate"])
     if trusted.empty:
         return f"{name(service)}: no week has {MIN_ELIGIBLE} or more cases due yet"
     recent, before = trusted.tail(RECENT), trusted.iloc[:-RECENT].tail(RECENT)
     now = summed_rate(recent)
-    title = f"{name(service)}: {now:.0%} on time in the latest {len(recent)} full weeks"
+    title = (f"{name(service)}: {now:.0%} on time in the latest {len(recent)} full weeks"
+             f"{_span(recent)}")
     if len(before):
         then = summed_rate(before)
         title += f", {_direction(now, then, ".0%")} {then:.0%} in the {len(before)} before"
@@ -101,14 +114,16 @@ def rate_title(weeks: pd.DataFrame, service: str) -> str:
 
 
 def volume_title(weeks: pd.DataFrame, service: str) -> str:
-    """'Potholes: 80 opened a week in the latest 4 full weeks, down from 107 in the 4 before'."""
+    """'Potholes: 80 opened a week in the latest 4 full weeks (Nov 2 to Nov 29), down from 107
+    in the 4 before'."""
     rows = full_weeks(weeks, service)
     rows = rows.assign(cases_opened=rows["cases_opened"].fillna(0))
     if rows["cases_opened"].sum() == 0:
         return f"{name(service)}: no cases opened in a full week since {data.MODEL_START}"
     recent, before = rows.tail(RECENT), rows.iloc[:-RECENT].tail(RECENT)
     now = recent["cases_opened"].mean()
-    title = f"{name(service)}: {now:,.0f} opened a week in the latest {len(recent)} full weeks"
+    title = (f"{name(service)}: {now:,.0f} opened a week in the latest {len(recent)} full weeks"
+             f"{_span(recent)}")
     if len(before):
         then = before["cases_opened"].mean()
         title += f", {_direction(now, then, ",.0f")} {then:,.0f} in the {len(before)} before"
@@ -275,19 +290,20 @@ row = service_row(snap, focus)
 rate, due = row.get("on_time_rate_last_28d"), row.get("eligible_last_28d")
 share, open_now = row.get("share_of_open_past_target"), row.get("open_now")
 opened_7d = row.get("opened_last_7d")
-rate_trend = list(mine.loc[~mine["partial"], "on_time_rate"].dropna())
+rate_trend = data.pct_points(mine.loc[~mine["partial"], "on_time_rate"].dropna())
 volume_trend = list(mine.loc[~mine["partial"], "cases_opened"].dropna())
 with ui.service_card(focus, f"As of {as_of} · open past target covers all history · sparklines "
                             f"are full weeks since {data.MODEL_START}"):
     tiles = st.columns(3)
     with tiles[0]:
         ui.kpi("On time, last 28 days", data.pct(rate),
-               note=f"of {data.num(due)} cases due" if pd.notna(due) else None,
+               note=data.due_note(due),
                trend=rate_trend if len(rate_trend) > 1 else None,
                help=("311 target-date rule: share closed by their target close date, of the cases "
-                     "opened in the last 28 days whose target has passed. The line is the same rate "
-                     f"by full week opened since {data.MODEL_START} (weeks with {MIN_ELIGIBLE}+ "
-                     "cases due)."))
+                     "opened in the 28 days before the data was loaded whose target has passed. "
+                     "The line is the same rate in percent, by full week opened since "
+                     f"{data.MODEL_START} (weeks with {MIN_ELIGIBLE}+ cases due). The chart below "
+                     "covers full calendar weeks, so its headline can differ from this number."))
     with tiles[1]:
         ui.kpi("Open past target", data.num(row.get("open_past_target_now")),
                note=f"{data.pct(share, 0)} of {data.num(open_now)} open" if pd.notna(share) else None,
