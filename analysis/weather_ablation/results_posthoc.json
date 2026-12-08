@@ -1,0 +1,98 @@
+{
+  "rain, wind, thunder only vs base": {
+    "validation": {
+      "delta": -0.0039,
+      "ci95": [
+        -0.0123,
+        0.0034
+      ]
+    },
+    "test": {
+      "delta": 0.0038,
+      "ci95": [
+        -0.0063,
+        0.0157
+      ]
+    }
+  },
+  "temperature features only vs base": {
+    "validation": {
+      "delta": 0.0053,
+      "ci95": [
+        -0.0032,
+        0.0133
+      ]
+    },
+    "test": {
+      "delta": 0.0121,
+      "ci95": [
+        0.0031,
+        0.0214
+      ]
+    }
+  },
+  "all weather vs base (same as 02)": {
+    "validation": {
+      "delta": 0.0037,
+      "ci95": [
+        -0.0059,
+        0.0125
+      ]
+    },
+    "test": {
+      "delta": 0.0146,
+      "ci95": [
+        0.0044,
+        0.0253
+      ]
+    }
+  },
+  "calendar trend only vs base": {
+    "validation": {
+      "delta": 0.009,
+      "ci95": [
+        -0.0014,
+        0.0201
+      ]
+    },
+    "test": {
+      "delta": -0.0048,
+      "ci95": [
+        -0.0146,
+        0.0055
+      ]
+    }
+  },
+  "all weather on top of the trend": {
+    "validation": {
+      "delta": -0.0018,
+      "ci95": [
+        -0.0075,
+        0.0032
+      ]
+    },
+    "test": {
+      "delta": 0.0117,
+      "ci95": [
+        0.0029,
+        0.0208
+      ]
+    }
+  },
+  "rain, wind, thunder on top of the trend": {
+    "validation": {
+      "delta": -0.0028,
+      "ci95": [
+        -0.008,
+        0.0015
+      ]
+    },
+    "test": {
+      "delta": 0.0054,
+      "ci95": [
+        -0.0029,
+        0.0149
+      ]
+    }
+  }
+}

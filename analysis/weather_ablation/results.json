@@ -1,0 +1,122 @@
+{
+  "rows": {
+    "train": 2793,
+    "validation": 591,
+    "test": 2167
+  },
+  "weather_features_used": [
+    "wx_prcp_3d_in",
+    "wx_prcp_7d_in",
+    "wx_wet_days_7d",
+    "wx_max_gust_3d_mph",
+    "wx_thunder_days_3d",
+    "wx_freeze_thaw_days_30d",
+    "wx_tmin_min_7d_f"
+  ],
+  "dropped_constant": [
+    "wx_snow_7d_in",
+    "wx_snow_30d_in",
+    "wx_freeze_thaw_days_14d",
+    "wx_icing_days_7d"
+  ],
+  "main": {
+    "validation": {
+      "all": {
+        "n": 591,
+        "days": 21,
+        "auc_without": 0.6588,
+        "auc_with": 0.6624,
+        "delta": 0.0037,
+        "ci95": [
+          -0.0059,
+          0.0125
+        ]
+      },
+      "Pothole": {
+        "n": 356,
+        "days": 20,
+        "auc_without": 0.6521,
+        "auc_with": 0.6627,
+        "delta": 0.0107,
+        "ci95": [
+          -0.0071,
+          0.026
+        ]
+      },
+      "Street Light Outage": {
+        "n": 235,
+        "days": 21,
+        "auc_without": 0.5831,
+        "auc_with": 0.5727,
+        "delta": -0.0104,
+        "ci95": [
+          -0.0195,
+          0.0001
+        ]
+      }
+    },
+    "test": {
+      "all": {
+        "n": 2167,
+        "days": 77,
+        "auc_without": 0.5828,
+        "auc_with": 0.5974,
+        "delta": 0.0146,
+        "ci95": [
+          0.0044,
+          0.0253
+        ]
+      },
+      "Pothole": {
+        "n": 932,
+        "days": 77,
+        "auc_without": 0.5728,
+        "auc_with": 0.5755,
+        "delta": 0.0027,
+        "ci95": [
+          -0.0176,
+          0.0237
+        ]
+      },
+      "Street Light Outage": {
+        "n": 1235,
+        "days": 64,
+        "auc_without": 0.5737,
+        "auc_with": 0.5972,
+        "delta": 0.0235,
+        "ci95": [
+          0.0097,
+          0.0375
+        ]
+      }
+    }
+  },
+  "sensitivity_C": {
+    "0.01": {
+      "validation": 0.0019,
+      "test": 0.013
+    },
+    "0.1": {
+      "validation": 0.0032,
+      "test": 0.0145
+    },
+    "1.0": {
+      "validation": 0.0037,
+      "test": 0.0146
+    },
+    "10.0": {
+      "validation": 0.0036,
+      "test": 0.0149
+    }
+  },
+  "weather_coefficients_standardized": {
+    "wx_prcp_3d_in": -0.08,
+    "wx_prcp_7d_in": 0.013,
+    "wx_wet_days_7d": 0.031,
+    "wx_max_gust_3d_mph": -0.024,
+    "wx_thunder_days_3d": 0.037,
+    "wx_freeze_thaw_days_30d": -0.087,
+    "wx_tmin_min_7d_f": -0.153
+  },
+  "verdict": "no clear gain"
+}
