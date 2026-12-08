@@ -217,7 +217,51 @@ def _closure_cases() -> pd.DataFrame:
     return frame.assign(genai_model="gemini-3.7-flash")
 
 
+# --- census tracts with ACS estimates (Equity page) ---------------------------------------------
+# Nine tracts over two weeks (Nov 2 and Nov 9). T1..T8 have a poverty rate, so they make four
+# poverty quartiles of two: (T1, T2) lowest ... (T7, T8) highest. T9 has no poverty estimate, T4
+# no income estimate; T1's income is top-coded at $250,000 (censored). Income quartiles, highest
+# first: (T1, T2), (T3, T5), (T6, T9), (T7, T8).
+# Pothole: 10 due per tract a week; overdue by quartile 28, 29, 29, 29 of 40 (70.0%, 72.5% x3);
+#   T9 5 of 5 in week 1 and 3 opened but none due in week 2. Total 120 of 165.
+# Streetlight: 50 due per tract a week (60 opened); overdue 30, 25, 25, 20 per tract a week, so
+#   60%, 50%, 50%, 40% by quartile (of 200 each); T9 25 of 50 in week 1 only. Total 425 of 850.
+# Sidewalk Repair: T1 and T8, week 1 only, 9 of 10 each.
+TRACTS = {
+    # tract: (poverty rate, median income, income censored)
+    "T1": (0.02, 250001.0, True), "T2": (0.05, 150000.0, False), "T3": (0.10, 90000.0, False),
+    "T4": (0.12, None, False), "T5": (0.20, 70000.0, False), "T6": (0.25, 60000.0, False),
+    "T7": (0.35, 40000.0, False), "T8": (0.45, 30000.0, False), "T9": (None, 55000.0, False),
+}
+
+
+def _tract_equity() -> pd.DataFrame:
+    pothole = {"T1": (6, 7), "T2": (7, 8), "T3": (7, 7), "T4": (7, 8), "T5": (7, 7), "T6": (8, 7),
+               "T7": (8, 7), "T8": (7, 7)}
+    streetlight = {"T1": 30, "T2": 30, "T3": 25, "T4": 25, "T5": 25, "T6": 25, "T7": 20, "T8": 20}
+    weeks = [pd.Timestamp("2026-11-02"), pd.Timestamp("2026-11-09")]
+    rows = []   # (tract, service, week, opened, eligible, overdue)
+    for tract, overdue in pothole.items():
+        rows += [(tract, "Pothole", week, 10, 10, n) for week, n in zip(weeks, overdue)]
+    for tract, overdue in streetlight.items():
+        rows += [(tract, "Street Light Outage", week, 60, 50, overdue) for week in weeks]
+    rows += [("T9", "Pothole", weeks[0], 5, 5, 5), ("T9", "Pothole", weeks[1], 3, 0, 0),
+             ("T9", "Street Light Outage", weeks[0], 60, 50, 25),
+             ("T1", "Sidewalk Repair", weeks[0], 10, 10, 9), ("T8", "Sidewalk Repair", weeks[0], 10, 10, 9)]
+    frame = pd.DataFrame(rows, columns=["tract_geoid", "service_name", "week_start", "cases_opened",
+                                        "eligible_cases", "overdue_cases"])
+    frame["overdue_rate"] = (frame["overdue_cases"] / frame["eligible_cases"]).where(frame["eligible_cases"] > 0)
+    acs = frame["tract_geoid"].map(TRACTS)
+    frame["tract_poverty_rate"] = acs.str[0]
+    frame["tract_poverty_rate_moe90_approx"] = acs.str[0] * 0.3
+    frame["tract_median_household_income"] = acs.str[1]
+    frame["tract_income_censored"] = acs.str[2]
+    frame["small_sample_flag"] = frame["eligible_cases"] < 30
+    return frame
+
+
 FRAMES = {
+    "mart_dashboard_tract_equity": _tract_equity,
     "mart_closure_quality_weekly": _closure_weekly,
     "fct_closure_quality": _closure_cases,
     "mart_service_snapshot": _snapshot,

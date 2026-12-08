@@ -20,6 +20,7 @@ pages = {
         st.Page("views/overview.py", title="Overview", icon=":material/monitoring:", default=True),
         st.Page("views/service_performance.py", title="Service Performance", icon=":material/build:"),
         st.Page("views/neighborhood_map.py", title="Neighborhood Map", icon=":material/map:"),
+        st.Page("views/equity.py", title="Equity", icon=":material/balance:"),
     ],
     "Predict": [
         st.Page("views/early_warning.py", title="Early Warning", icon=":material/notification_important:"),
@@ -34,8 +35,9 @@ with st.sidebar:
     st.markdown(
         "Tracks whether **Pothole** and **Street Light Outage** cases are closed on time, how big "
         "the overdue backlog is, and where it sits. A model scores each open case daily for its "
-        "chance of going overdue; **Early Warning** shows those scores. **Closure Quality** "
-        "checks, with Gemini, whether a closed case was actually fixed."
+        "chance of going overdue; **Early Warning** shows those scores. **Equity** compares "
+        "poorer and better-off census tracts. **Closure Quality** checks, with Gemini, whether a "
+        "closed case was actually fixed."
     )
     try:
         as_of = data.as_of_label()
