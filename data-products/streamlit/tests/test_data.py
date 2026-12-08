@@ -17,6 +17,33 @@ def test_as_of_caption_is_boston_time():
     assert data.as_of_caption().startswith("Data as of Nov 3, 2026, 3:00 PM ET")
 
 
+def test_last_28_days_window_is_dated_in_boston_time():
+    # loaded Nov 3, 3:00 PM ET; the snapshot mart counts back exactly 28 days from the load
+    assert data.last_days_start(28) == "Oct 6"
+    assert data.due_note(290) == "of 290 cases due · opened since Oct 6"
+    assert data.due_note(float("nan")) is None
+
+
+def test_pct_points_turns_rates_into_percentages():
+    assert data.pct_points([0.2597, 1, 0]) == [26.0, 100.0, 0.0]
+
+
+def test_at_risk_drops_scored_cases_that_have_closed(monkeypatch):
+    fake = data.load
+    closed = data._typed(pd.DataFrame({"case_id": ["SL-102", "not-in-the-queue"]}), "closed_scored_cases")
+    monkeypatch.setattr(data, "load", lambda name: closed if name == "closed_scored_cases" else fake(name))
+    everything, kept = fake("v_at_risk_cases"), data.at_risk()
+    assert len(kept) == len(everything) - 1
+    assert "SL-102" not in set(kept["case_id"]) and "SL-101" in set(kept["case_id"])
+    assert list(kept.index) == list(range(len(kept)))
+
+
+def test_closed_scored_cases_query_joins_cases_to_scores():
+    sql = data.VIEW_SQL["closed_scored_cases"].format(project="p", dataset="d", mlops="m")
+    assert "`p.d.v_dashboard_cases`" in sql and "`p.m.v_at_risk_cases`" in sql
+    assert "case_status = 'Closed'" in sql
+
+
 def test_formatters_handle_missing_values():
     assert data.pct(0.3406) == "34.1%"
     assert data.pct(float("nan")) == "n/a"

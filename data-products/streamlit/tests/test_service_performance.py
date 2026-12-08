@@ -118,7 +118,8 @@ def test_pothole_tiles():
     shown = tiles(run_page())
     assert list(shown) == LABELS
     assert shown["On time, last 28 days"].value == "34.1%"
-    assert shown["On time, last 28 days"].delta == "of 311 cases due"
+    # the fixture loads Nov 3, 3:00 PM ET, so the 28-day window opens Oct 6
+    assert shown["On time, last 28 days"].delta == "of 311 cases due · opened since Oct 6"
     assert shown["Open past target"].value == "522"
     assert shown["Open past target"].delta == "100% of 522 open"
     assert shown["Opened, last 28 days"].value == "290"
@@ -137,8 +138,9 @@ def test_sparklines_are_full_weeks_from_summed_counts():
     weekly = data.weekly()
     shown = tiles(run_page())
     rows = weekly[(weekly["service_name"] == "Pothole") & weekly["week_start"].isin(WEEKS[1:-1])]
-    rate = 1 - rows["overdue_cases"] / rows["eligible_cases"]
-    assert list(shown["On time, last 28 days"].proto.chart_data) == pytest.approx(list(rate))
+    # in percent, so the sparkline's hover reads "36.4", not "0.3636"
+    rate = [round(r * 100, 1) for r in 1 - rows["overdue_cases"] / rows["eligible_cases"]]
+    assert list(shown["On time, last 28 days"].proto.chart_data) == pytest.approx(rate)
     assert list(shown["Opened, last 28 days"].proto.chart_data) == [82, 76, 66, 59]
 
 
@@ -259,8 +261,9 @@ def test_compared_service_is_grey_context_with_a_legend():
 def test_takeaway_titles_are_computed_from_the_data():
     shown = titles(run_page())
     # full weeks Oct 5..Oct 26: the latest 4 are all of them, so no "before" comparison
-    assert "Potholes: 36% on time in the latest 4 full weeks" in shown
-    assert "Potholes: 71 opened a week in the latest 4 full weeks" in shown
+    # and the title names the dates those weeks cover (Mon Oct 5 to Sun Nov 1)
+    assert "Potholes: 36% on time in the latest 4 full weeks (Oct 5 to Nov 1)" in shown
+    assert "Potholes: 71 opened a week in the latest 4 full weeks (Oct 5 to Nov 1)" in shown
     assert "Potholes: a typical week's median time to close is 0.9 days" in shown
 
 
@@ -337,14 +340,30 @@ def test_trend_word_never_contradicts_the_printed_numbers(monkeypatch):
     # 33.4% now vs 32.6% before: both print as 33%, so the title must not say "up from"
     _pothole_weeks(monkeypatch, late_before=674, late_recent=666)
     shown = titles(run_page())
-    assert "Potholes: 33% on time in the latest 4 full weeks, about level with 33% in the 4 before" in shown
+    assert "Potholes: 33% on time in the latest 4 full weeks (Oct 5 to Nov 1), about level with 33% in the 4 before" in shown
 
 
 def test_trend_word_follows_a_real_change(monkeypatch):
     _pothole_weeks(monkeypatch, late_before=700, late_recent=600, opened_recent=800)
     shown = titles(run_page())
-    assert "Potholes: 40% on time in the latest 4 full weeks, up from 30% in the 4 before" in shown
-    assert "Potholes: 800 opened a week in the latest 4 full weeks, down from 1,000 in the 4 before" in shown
+    assert "Potholes: 40% on time in the latest 4 full weeks (Oct 5 to Nov 1), up from 30% in the 4 before" in shown
+    assert "Potholes: 800 opened a week in the latest 4 full weeks (Oct 5 to Nov 1), down from 1,000 in the 4 before" in shown
+
+
+def test_title_gives_only_an_end_date_when_a_thin_week_is_skipped(monkeypatch):
+    # full weeks Sep 7..Oct 26; with Oct 12 too thin to trust, the latest 4 trusted weeks are not
+    # back to back, so a start date would make them read as five weeks
+    _pothole_weeks(monkeypatch, late_before=700, late_recent=600)
+
+    def thin(weekly: pd.DataFrame) -> pd.DataFrame:
+        weekly.loc[(weekly["service_name"] == "Pothole")
+                   & (weekly["week_start"] == pd.Timestamp("2026-10-12")), "eligible_cases"] = 5
+        return weekly
+    change_mart(monkeypatch, "mart_service_performance_weekly", thin)
+    shown = titles(run_page())
+    assert any("on time in the latest 4 full weeks (to Nov 1)," in t for t in shown)
+    # volume counts every full week, thin or not, so its four weeks are still back to back
+    assert any("opened a week in the latest 4 full weeks (Oct 5 to Nov 1)," in t for t in shown)
 
 
 def test_a_zero_percent_week_is_data_not_a_gap(monkeypatch):
@@ -354,4 +373,4 @@ def test_a_zero_percent_week_is_data_not_a_gap(monkeypatch):
     spec, frames = charts(at)["on-time"]
     rates = rows_of(spec, frames, "line")
     assert (rates.loc[rates["service_name"] == "Pothole", "on_time_rate"].dropna() == 0).all()
-    assert "Potholes: 0% on time in the latest 4 full weeks, about level with 0% in the 4 before" in titles(at)
+    assert "Potholes: 0% on time in the latest 4 full weeks (Oct 5 to Nov 1), about level with 0% in the 4 before" in titles(at)

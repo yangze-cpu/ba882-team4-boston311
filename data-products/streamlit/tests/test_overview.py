@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pyarrow as pa
+import pytest
 from streamlit.testing.v1 import AppTest
 
 import data
@@ -112,7 +113,8 @@ def test_service_cards_show_each_services_own_numbers():
 
     pothole, streetlight = shown["Pothole"], shown["Street Light Outage"]
     assert pothole["On time, last 28 days"].value == "34.1%"
-    assert pothole["On time, last 28 days"].delta == "of 311 cases due"
+    # the fixture loads Nov 3, 3:00 PM ET, so the 28-day window opens Oct 6
+    assert pothole["On time, last 28 days"].delta == "of 311 cases due · opened since Oct 6"
     assert streetlight["On time, last 28 days"].value == "37.5%"
     assert pothole["Open past target"].value == "522"
     assert pothole["Open past target"].delta == "100% of 522 open"
@@ -143,10 +145,18 @@ def test_sparkline_is_the_weekly_311_rate_from_summed_counts():
         partial = [weekly["week_start"].min(), weekly["week_start"].max()]
         rows = weekly[(weekly["service_name"] == service) & (weekly["eligible_cases"] >= 20)
                       & ~weekly["week_start"].isin(partial)]
-        expected = list(1 - rows["overdue_cases"] / rows["eligible_cases"])
-        assert list(metrics["On time, last 28 days"].proto.chart_data) == expected
+        # in percent, so the sparkline's hover reads "36.4", not "0.3636"
+        expected = [round(r * 100, 1) for r in 1 - rows["overdue_cases"] / rows["eligible_cases"]]
+        assert list(metrics["On time, last 28 days"].proto.chart_data) == pytest.approx(expected)
         # six weeks in the fixture; the partial first and latest are left off, as on Service Performance
         assert len(expected) == 4
+
+
+def test_goal_chart_says_why_its_rates_differ_from_the_cards():
+    # two rules on one page: the chart's caption has to say which way they differ
+    captions = " ".join(c.value for c in run_page().caption)
+    assert "more lenient of the two rules" in captions
+    assert "higher than the target-date rates in the cards above" in captions
 
 
 def test_sparkline_skips_weeks_with_fewer_than_20_cases_due(monkeypatch):
